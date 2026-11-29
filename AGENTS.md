@@ -4,21 +4,27 @@ General instructions for AI coding agents working on the ReDeal project.
 
 ## Project Overview
 
-**ReDeal** is a vanilla frontend project using only HTML, CSS, and JavaScript. No frameworks, no backend, no database, no build tools.
+**ReDeal** is a static frontend project with a React/Vite homepage and legacy vanilla JavaScript pages being migrated incrementally. There is no backend or database.
 
 ## Project Structure
 
 ```
 ReDeal CMSC 3/
 ├── index.html              # Main entry point
+├── src/
+│   ├── main.jsx            # React homepage entry point
+│   └── HomePage.jsx        # Homepage components
+├── vite.config.js          # Multi-page build configuration
+├── package.json            # React and Vite dependencies
 ├── css/
 │   ├── main.css           # Primary stylesheet
 │   ├── components.css     # Reusable component styles
 │   └── variables.css      # CSS custom properties (design tokens)
 ├── js/
-│   ├── main.js            # Application entry point
-│   ├── components/        # Reusable UI components
-│   └── utils/             # Helper functions
+│   ├── components/        # Components still used by legacy pages
+│   ├── data/              # Shared data, auth, and storage modules
+│   ├── pages/             # Vanilla page controllers during migration
+│   └── utils/             # Shared browser helpers
 ├── assets/
 │   ├── images/            # Image assets
 │   ├── fonts/             # Local fonts (if any)
@@ -166,9 +172,11 @@ ReDeal CMSC 3/
 - **Responsive breakpoints**: Use variables from `variables.css`
 - **Organization**: Variables → Reset/Base → Layout → Components → Utilities
 
-## JavaScript Conventions
+## JavaScript and React Conventions
 
-- **Vanilla ES6+ only**: No transpilation, no bundlers
+- **React/JSX**: Use React components and hooks for migrated pages
+- **Vanilla ES modules**: Keep existing controllers for pages not yet migrated
+- **Vite**: Use the configured dev server and production build
 - **Module pattern**: Use IIFE or ES modules (`type="module"`)
 - **Single responsibility**: Each function does one thing
 - **Event delegation**: Prefer single listener on parent over many on children
@@ -252,11 +260,11 @@ Before considering any change complete:
 
 ## Rules Against Unnecessary Dependencies
 
-- **No frameworks**: React, Vue, Angular, Svelte, etc.
-- **No build tools**: Vite, Webpack, Parcel, etc.
+- **No additional frameworks** beyond the approved React migration
+- **No additional build tools** beyond the configured Vite setup
 - **No CSS frameworks**: Bootstrap, Tailwind, etc.
 - **No JS libraries**: jQuery, Lodash, etc. (unless explicitly approved)
-- **No package.json**: No npm, yarn, pnpm
+- **Use the existing npm manifest**; do not add dependencies without an explicit project need
 - **Use platform APIs**: fetch, IntersectionObserver, CSS Grid, etc.
 - **Write it yourself**: Small utilities over importing
 

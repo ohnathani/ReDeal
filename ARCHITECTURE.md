@@ -4,7 +4,7 @@ Frontend architecture documentation for the ReDeal project.
 
 ## Overview
 
-This project follows a simple, scalable vanilla frontend architecture using native browser APIs. No frameworks, no build steps, no transpilation.
+ReDeal is a static, multi-page frontend. The homepage has been migrated to React, while the other eight pages still use their existing vanilla JavaScript controllers. Vite serves the development app and builds all page entries for static hosting. There is no backend or database.
 
 ## Design System (Electric Violet)
 
@@ -162,32 +162,19 @@ The complete design token palette is centralized in `css/variables.css`. This is
   <link rel="stylesheet" href="css/components.css">
 </head>
 <body>
-  <a href="#main" class="skip-link">Skip to main content</a>
-  
-  <header class="header" role="banner">
-    <!-- Site header -->
-  </header>
-  
-  <main id="main" class="main" role="main">
-    <!-- Page content -->
-  </main>
-  
-  <footer class="footer" role="contentinfo">
-    <!-- Site footer -->
-  </footer>
-  
-  <script type="module" src="js/main.js"></script>
+  <div id="root"></div>
+  <script type="module" src="/src/main.jsx"></script>
 </body>
 </html>
 ```
 
 ### Key Principles
 
-- **Single HTML file** for SPA-like behavior (or multiple pages with shared layout)
-- **Semantic landmarks**: header, main, footer, nav, aside
-- **Skip link** for keyboard users
-- **CSS before JS** — stylesheets in `<head>`, script at end of `<body>`
-- **ES Modules** — `<script type="module">` for modern JS
+- **React root**: `index.html` mounts the homepage from `src/main.jsx`
+- **Semantic landmarks**: React components render header, main, footer, and navigation
+- **Skip link**: Rendered by the homepage for keyboard users
+- **Vite**: Processes homepage JSX, CSS links, and all static HTML entries
+- **Incremental migration**: Other pages remain separate HTML entries with vanilla ES modules
 
 ## CSS Organization
 
@@ -305,17 +292,22 @@ a:hover { text-decoration: underline; }
 @media (max-width: 768px) { .grid--2, .grid--3 { grid-template-columns: 1fr; } }
 ```
 
-## JavaScript Organization
+## JavaScript and React Organization
 
 ### File Structure
 
 ```
+src/
+├── main.jsx                  # React root and homepage session restore
+└── HomePage.jsx              # Homepage components, state, and interactions
+
 js/
-├── main.js                    # App initialization
 ├── components/
-│   ├── Header.js             # Header component
-│   ├── Card.js               # Card component
-│   └── Modal.js              # Modal component
+│   ├── Header.js             # Shared header for vanilla pages
+│   ├── Card.js               # Shared cards for vanilla pages
+│   └── Modal.js              # Shared modal
+├── data/                     # Shared products, categories, auth, and storage
+├── pages/                    # Controllers for pages not yet migrated
 └── utils/
     ├── dom.js                # DOM helpers
     ├── events.js             # Event utilities
@@ -358,7 +350,7 @@ export class Card {
 ```
 
 ```js
-// js/main.js
+// Legacy page controllers remain ES modules while migration is in progress
 import { Card } from './components/Card.js';
 import { $, $$ } from './utils/dom.js';
 
@@ -582,19 +574,19 @@ index.html
        └── Shared Components (Card, Modal, etc.)
 ```
 
-### Multi-Page (Traditional)
+### Multi-Page Build
 
 ```
-index.html        → js/main.js (home page logic)
-about.html        → js/about.js
-contact.html      → js/contact.js
-shared: css/*, js/utils/*, js/components/*
+index.html         → src/main.jsx (React homepage)
+other eight HTML pages → js/pages/* (legacy controllers)
+vite.config.js     → all nine production HTML inputs
 ```
 
 ## Performance Considerations
 
-- **No build step** — browser caches individual files
-- **ES Modules** — native caching, parallel loading
+- **Vite build** — creates the static multi-page output in `dist/`
+- **React** — homepage composition and interactive state
+- **ES Modules** — shared legacy page logic and data
 - **CSS Variables** — no runtime computation
 - **Defer non-critical JS** — `defer` or `type="module"` (implicit defer)
 - **Preload critical assets** — `<link rel="preload" as="style" href="css/main.css">`

@@ -39,11 +39,8 @@ globs: ["*.html"]
   <link rel="stylesheet" href="css/components.css">
 </head>
 <body>
-  <a href="#main" class="skip-link">Skip to main content</a>
-  <header class="header" role="banner">...</header>
-  <main id="main" class="main" role="main">...</main>
-  <footer class="footer" role="contentinfo">...</footer>
-  <script type="module" src="js/main.js"></script>
+  <div id="root"></div>
+  <script type="module" src="/src/main.jsx"></script>
 </body>
 </html>
 ```

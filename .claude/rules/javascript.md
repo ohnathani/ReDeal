@@ -1,15 +1,15 @@
 ---
-globs: ["*.js"]
+globs: ["*.js", "*.jsx"]
 ---
 
 # JavaScript Rules
 
-## Vanilla JavaScript Only
+## React Homepage and Legacy JavaScript Pages
 
-- **No frameworks**: React, Vue, Angular, Svelte, etc.
-- **No build tools**: Vite, Webpack, Parcel, Rollup, etc.
-- **No transpilation**: Write ES6+ that runs in modern browsers
-- **No package.json**: No npm, yarn, pnpm, no node_modules
+- **React/JSX**: Use React components and hooks for the migrated homepage
+- **Legacy pages**: Keep existing page controllers as vanilla ES modules until migrated
+- **Build tooling**: Use the configured Vite development server and build
+- **Dependencies**: Do not add frameworks beyond the approved React migration
 - **Use platform APIs**: fetch, IntersectionObserver, ResizeObserver, CSS Grid, Flexbox
 
 ## ES6+ Syntax
@@ -174,7 +174,7 @@ function processOrderAndSendEmailAndUpdateUI(order) { /* ... */ }
 | Avoid | Use |
 |-------|-----|
 | `<button onclick="doSomething()">` | `button.addEventListener('click', doSomething)` |
-| `<script>init()</script>` | `<script type="module" src="js/main.js"></script>` |
+| `<script>init()</script>` | `<script type="module" src="/src/main.jsx"></script>` |
 | `href="javascript:void(0)"` | `<button>` or `<a href="#"></a>` with preventDefault |
 
 ## Component Pattern
