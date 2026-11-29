@@ -476,6 +476,55 @@ function BottomNavigation() {
   );
 }
 
+function ScrollProgress() {
+  const progress = useRef(null);
+
+  useEffect(() => {
+    let frameId = null;
+    const updateProgress = () => {
+      if (frameId !== null) return;
+
+      frameId = window.requestAnimationFrame(() => {
+        frameId = null;
+        const element = progress.current;
+        if (!element) return;
+
+        const scrollableHeight = document.documentElement.scrollHeight - window.innerHeight;
+        const value = scrollableHeight > 0
+          ? Math.min(1, Math.max(0, window.scrollY / scrollableHeight))
+          : 0;
+        const percentage = Math.round(value * 100);
+
+        element.style.setProperty('--scroll-progress', String(value));
+        element.setAttribute('aria-valuenow', String(percentage));
+        element.setAttribute('aria-valuetext', `${percentage}%`);
+      });
+    };
+
+    updateProgress();
+    window.addEventListener('scroll', updateProgress, { passive: true });
+    window.addEventListener('resize', updateProgress);
+    return () => {
+      if (frameId !== null) window.cancelAnimationFrame(frameId);
+      window.removeEventListener('scroll', updateProgress);
+      window.removeEventListener('resize', updateProgress);
+    };
+  }, []);
+
+  return (
+    <div
+      className="scroll-progress"
+      role="progressbar"
+      aria-label="Page scroll progress"
+      aria-valuemin="0"
+      aria-valuemax="100"
+      aria-valuenow="0"
+      aria-valuetext="0%"
+      ref={progress}
+    />
+  );
+}
+
 export default function HomePage() {
   const [user, setUser] = useState(() => getCurrentUser());
   const [favoriteIds, setFavoriteIds] = useState(() => getFavorites());
@@ -504,13 +553,27 @@ export default function HomePage() {
     if (!('IntersectionObserver' in window) || !('animate' in Element.prototype)) return undefined;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
 
-    const targets = document.querySelectorAll('.category-shortcuts, .how-it-works .card, .product-card, .trust-card');
+    const targets = Array.from(document.querySelectorAll(
+      '.category-shortcuts, .how-it-works .card, .product-card, .trust-card',
+    ));
+    const revealDelays = new Map();
+    targets.forEach((target) => {
+      const selector = target.matches('.product-card')
+        ? '.product-card'
+        : target.matches('.how-it-works .card') ? '.card' : null;
+      const siblings = selector
+        ? Array.from(target.parentElement.querySelectorAll(selector))
+        : [];
+      const delay = selector ? Math.min(siblings.indexOf(target) * 70, 280) : 0;
+      revealDelays.set(target, delay);
+    });
+
     const observer = new IntersectionObserver((entries, currentObserver) => {
       entries.forEach((entry) => {
         if (!entry.isIntersecting) return;
         const animation = entry.target.animate(
           [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'translateY(0)' }],
-          { duration: 360, easing: 'ease-out' },
+          { duration: 360, delay: revealDelays.get(entry.target) || 0, easing: 'ease-out' },
         );
         animation.onfinish = () => animation.cancel();
         currentObserver.unobserve(entry.target);
@@ -529,6 +592,7 @@ export default function HomePage() {
   return (
     <>
       <a href="#main" className="skip-link">Skip to main content</a>
+      <ScrollProgress />
       <HomeHeader user={user} />
       <main id="main" className="main" role="main">
         <section className="hero section" aria-labelledby="hero-title">

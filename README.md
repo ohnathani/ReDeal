@@ -8,6 +8,7 @@ A static frontend project for CMSC 3 coursework. The homepage is built with Reac
 - Mobile-first responsive design
 - Accessible (WCAG 2.1 AA)
 - React-powered homepage with shared local data and browser storage
+- Homepage scroll progress and motion-aware staggered reveals
 - Existing static pages remain available during the incremental migration
 - Clean, maintainable code organization
 - **Electric Violet** design system (centralized in `css/variables.css`)
@@ -62,6 +63,10 @@ npm install
    npm run build
    ```
    The build includes all nine HTML page entries and copies static assets into `dist/`.
+
+### Homepage Browser Checks
+
+Run `python .\tools\test_homepage_animations.py` to build the site and check homepage animations, scroll progress, reduced motion, and responsive layout in Chrome or Edge. The Python Selenium package and a supported browser must be installed.
 
 ## Project Structure
 
