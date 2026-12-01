@@ -669,3 +669,468 @@ type. Image file sizes: 27.7 KB (min) to 159.2 KB (max).
 Known limitation: images are downloaded locally, so the repo size
 increased by roughly 1.0 MB. If repo size matters, these could be
 converted to WebP in Phase 9 polish.
+
+---
+
+# Full-Site QA / UI-UX / Technical Audit
+
+Date: 2026-12-01
+Scope: entire ReDeal project (9 routes), per the 7-phase audit request.
+Deliverable only — **no existing files were modified and no fixes were
+implemented** (this log entry is the only file change).
+
+## 1. Method and Environment
+
+- Static review of all HTML/CSS/JS/React source, docs, assets, git state.
+- Dynamic browser testing with Selenium 4.53 + Chrome 158 (headless=new),
+  serving the production build (`npm run build` → `dist/`) over a local
+  HTTP server; a second server rooted at the project source was used for
+  checks that require raw ES modules (Vite bundles `js/` into hashed
+  `dist/assets/*.js`, so `import('./js/data/products.js')` 404s on dist —
+  an artifact of the test harness, not an app bug).
+- 5 scripted runs (audit.py, audit2–audit5.py), ~130 recorded checks with
+  evidence in the scratch dir (`%TEMP%\redeal-audit\`: results.json,
+  console_log.json, audit*_run.log, shots/*.png — 30 screenshots).
+- Viewports swept: 1440, 1280, 1024, 768, 390, 360 px, anon and authed.
+- Console captured via CDP browser logs on every navigation.
+- Known environment limitation: headless Chrome 158 repeatedly crashed the
+  renderer (dump `801cf5a] …`) at certain steps (signup submit, some modal
+  confirms, trusted-key TAB). Affected flows are marked NOT TESTED below
+  and, where possible, re-verified by other means.
+
+## 2. Executive Summary
+
+ReDeal is a well-executed static prototype: consistent Electric Violet design
+system (all tokens in `css/variables.css`, zero deprecated orange/blue in live
+code), clean console (0 warnings; only an expected "Login failed" error log on
+a deliberately wrong password), working auth guard, per-user favorites,
+URL-synced marketplace filters that match the data layer exactly on all 6
+tested combinations, functional create-listing → detail → profile flow,
+messages with simulated auto-reply, and a requests (want-to-buy) board.
+Accessibility basics are in place (skip links on all pages, focus rings,
+aria-pressed favorites, reduced-motion pauses the carousel).
+
+The audit confirmed **6 real defects** (all evidence-backed):
+
+1. **P1 — product page renders "Product Not Found" on every valid product**
+   (`css/product-detail.css:121` `.product-not-found{display:flex}` overrides
+   the `hidden` attribute; runtime: computed `display:flex`, 349 px tall,
+   `hidden=true` attr set). Missing `.product-not-found[hidden]{display:none}`.
+2. **P1 — product gallery main image is permanently covered** by the
+   placeholder overlay (`css/product-detail.css:224` `.gallery__placeholder`
+   has opaque `background` + `display:flex`, no `[hidden]` guard; runtime:
+   `elementFromPoint` at gallery center = the placeholder while the img
+   underneath loaded fine, naturalWidth=800, opacity 1).
+3. **P1 — horizontal overflow on product.html at 1024 and 1280 px**
+   (anon and authed; offenders `.product-actions__secondary` and
+   `.btn--secondary.btn--lg`; scrollWidth > clientWidth).
+4. **P0 (security) — stored XSS via listing image URL**: the create-listing
+   validator (`js/pages/CreateListing.js:123-138`) only checks `new URL()` +
+   http(s) protocol, so quotes pass; the value is stored as `product.image`
+   and interpolated **unescaped** into `src="${product.image}"` at
+   `js/pages/ProductDetail.js:184` and `:204` → attribute breakout from a
+   user-created listing.
+5. **P2 — double-click on "Message Seller" opens two stacked modals**
+   (`open=2` measured).
+6. **P2 — Message Seller / Make Offer modals do not close after a successful
+   send** (modal still open after valid submit; message/offer itself is
+   processed).
+
+Plus a set of smaller issues (dead header search on product/profile, plaintext
+passwords in localStorage, `?redirect=` param ignored on login/signup,
+circular import auth.js↔favorites.js, undefined `--header-height`/
+`--footer-height` in login/signup CSS, external Unsplash default image for
+created listings, `!important` at `css/create-listing.css:319`, hardcoded
+`#777180` at `css/components.css:1178`, debug `console.log`s in 7 files, dead
+`figma_design/` export, stale `report/*.tex` docs) — itemized in section 6 with
+file, cause, and fix.
+
+## 3. Page-by-Page Audit (all 9 routes)
+
+### index.html (React/Vite homepage)
+- Renders correctly at all 6 swept viewports; no horizontal scroll at 390/360.
+- Tutorial overlay: shows on first visit, Skip/Next work, stays dismissed
+  after reload (`redeal-home-tour`). PASS
+- Hero carousel: 3 slides; next/prev arrows, dots, 5 rapid clicks stable,
+  autoplay advances (~6 s). PASS
+- `prefers-reduced-motion`: matchMedia true, autoplay paused (slide stayed 0→0). PASS
+- Search bar (React) navigates to `marketplace.html?q=…`; category shortcuts
+  link to `marketplace.html?category=…`. PASS (run 1; results verified in run 2)
+- User menu opens/closes (outside click + Esc). Account info shown. PASS
+- Skip link is the first focusable element in DOM order and its `:focus` rule
+  applies (outline rendered) — becomes visible on focus. PASS (trusted-key TAB
+  itself could not be exercised — headless renderer crashes — see §8).
+- Bottom nav visible at 390; FAB present. PASS
+- Visual: clean, on-brand (violet primary, lavender surfaces). Screenshot-reviewed.
+
+### marketplace.html
+- 15 seed cards render; card images lazy-load (`js/components/Card.js:73`),
+  price tags, "Open to offers" badges, seller chips, favorite hearts. PASS
+- All 6 filter/sort combos match `getProducts()` exactly (run 2: q=camera→['3'],
+  electronics→['13','11','5','3'], electronics+good+price-low→['13'],
+  furniture+like-new+price-high+q=ikea→['10'], price-high all→15 ids in order,
+  q=zzzqqq→[]). PASS
+- Empty state with message + "Showing 0 of 15" + URL param; clear-filters
+  resets to 15 and clean URL; refresh with params re-applies them. PASS
+- Note: filter changes use `history.replaceState`, so browser Back/Forward do
+  not step through filter states (they leave the page). By design; noted.
+- No h-scroll at any swept width; FAB visible at 390. PASS
+
+### product.html?id=N
+- id=1/2 render title, price, badges, description, defects, seller card,
+  action bar (3 actions at 390). Gallery main `<img>` loads (naturalWidth 800),
+  no broken images. id=99999 → not-found state, container hidden. PASS
+- **FAIL:** not-found block also visible on valid products (defect #1 above).
+- **FAIL:** gallery main image covered by placeholder overlay (defect #2).
+- **FAIL:** horizontal overflow at 1024 and 1280 (defect #3).
+- Favorite toggle on detail persists to `redeal_favorites_<userId>`,
+  `aria-pressed` syncs across all favorite buttons (2 buttons, both `true`). PASS
+- Message Seller modal: opens once, textarea present, Send disabled until
+  input, enabled after. **FAIL:** modal stays open after send (defect #6).
+  **FAIL:** double-click trigger opens 2 modals (defect #5).
+- Make Offer modal: opens with `#offer-input`; empty submit rejected (stays
+  open); valid amount enables Send. **FAIL:** modal stays open after valid
+  submit (defect #6).
+- Modal ESC / X / overlay real-mouse-click close all PASS; repeat open/close ×3
+  stable. Share button falls back to modal headless with no severe errors. PASS
+- **FAIL:** header search input on this page is dead (Enter does nothing) —
+  known TODO.md bug.
+
+### create-listing.html (auth)
+- Unauth → redirected to login. Empty submit shows all 5 field errors;
+  submit enabled only when valid; invalid values flagged (run 2/3). PASS
+- Valid submit → `product.html?id=16`, product persisted to
+  `redeal_created_products`, marketplace shows 16 cards. PASS
+- Triple-click submit creates exactly 1 listing (button lock works). PASS
+- Cancel opens confirm modal. PASS (confirm-and-navigate step hit a renderer
+  crash — NOT TESTED, see §8)
+- Image URL field accepts any http(s) URL string incl. quote characters
+  (validator weakness — see defect #4, stored XSS). If left empty, the listing
+  gets a hardcoded external Unsplash URL (`js/pages/CreateListing.js:355`).
+
+### login.html / signup.html
+- Login: submit disabled while empty; password visibility toggle; forgot-password
+  modal; invalid email flagged; wrong password rejected and stays on page. PASS
+- Demo bypass logs in (session keys set). PASS
+- requireAuth flow end-to-end: unauth `requests.html` → `login.html?redirect=requests.html`
+  → demo login → lands on `requests.html`. PASS
+- **FAIL (minor):** a direct `login.html?redirect=messages.html` URL does not
+  survive login — `getRedirectUrl()` reads only sessionStorage
+  (`js/data/auth.js:340-342`), nothing parses the query param; demo login went
+  to `index.html` instead of `messages.html` (run 3).
+- Neither page bounces an already-authenticated user (stayed on page). INFO/minor.
+- Signup: empty submit shows 5 errors; invalid name/password/mismatch/terms
+  flagged. PASS. Valid signup submit: NOT TESTED (renderer crash ×3 — §8).
+- `css/login.css:11` / `css/signup.css:11` use undefined `--header-height` /
+  `--footer-height` (min-height calc silently falls back).
+
+### profile.html (auth)
+- Renders authed; stats cards; My Listings shows created products
+  (cards=1, stat=1 after creating one); Favorites grid populated. PASS
+- Settings: save shows success, bio/username persist after reload; invalid
+  username rejected with message. PASS
+- Logout opens confirm modal; confirming clears session and redirects to
+  `index.html`. PASS. Note: confirm button is styled `btn--secondary` (not
+  destructive), and logout leaves per-user keys (`redeal_favorites_*`,
+  `redeal_messages_*`) and `redeal_users` in localStorage.
+- **FAIL:** header search dead on this page too.
+
+### messages.html (auth)
+- 3 seed conversations; thread opens with product context; send appends
+  (1→2), simulated auto-reply arrives ~2 s later (2→3), persisted to
+  `redeal_messages_<userId>`. All/Unread tabs and search-empty state work. PASS
+- `?product=5` opens/creates a conversation (3→4) and strips the param via
+  `replaceState` (`js/pages/Messages.js:186`); after refresh the page returns
+  to the conversation list — deep link is not restored on reload. PARTIAL (by design).
+
+### requests.html (auth)
+- 3 seed requests; form opens; submit disabled while empty (disabled click is
+  a no-op); valid post appears as mine (total 3→4) and persists to
+  `redeal_requests`; non-numeric budget blocked with inline message; 8 category
+  chips filter; search no-match shows empty state; two-step delete
+  ("Confirm delete?" → removed + persisted). PASS
+- "I have this" links to plain `messages.html` with no product/request context. Noted.
+
+## 4. Feature Testing Matrix
+
+Statuses: PASS / FAIL / PARTIAL / NOT IMPLEMENTED / NOT TESTED. Every row was
+executed against `dist/` (and the raw source server where raw ES modules were
+needed); NOT TESTED rows name the reason (see §8).
+
+| Feature | Expected | Actual | Status | Issue |
+|---|---|---|---|---|
+| Auth guard on profile/create-listing/messages/requests | redirect to `login.html?redirect=…` | all 4 redirect correctly | PASS | — |
+| product/marketplace public | render without login | render | PASS | — |
+| requireAuth → login → back to target | lands on original page | requests.html → login → requests.html | PASS | — |
+| `login.html?redirect=X` direct URL | honored after login | ignored; went to index.html (sessionStorage-only lookup, auth.js:340) | FAIL | redirect query param never parsed |
+| Login: empty submit | submit disabled | disabled=true | PASS | — |
+| Login: invalid email / wrong password | inline error, no session | flagged; rejected, stayed on page | PASS | failure logged via console.error (noise) |
+| Login: password toggle | type password↔text | works | PASS | — |
+| Login: forgot password | modal | opens | PASS | — |
+| Login: demo bypass | session created, redirect | works | PASS | — |
+| Login: valid form submit w/ real account | session + redirect | renderer crash ×3 before completion | NOT TESTED | headless Chrome 158 crash at signup submit |
+| Signup: empty/invalid submit | 5 field errors | all shown | PASS | — |
+| Signup: valid submit | account created | renderer crash ×3 | NOT TESTED | env crash, not app evidence |
+| login/signup bounce when authed | redirect away | stayed on page | PARTIAL | minor |
+| Homepage tutorial | first visit shows, dismiss persists | works across reload | PASS | — |
+| Carousel arrows/dots/rapid clicks/autoplay | navigate, stable, advance ~6 s | all pass | PASS | — |
+| Reduced motion | autoplay paused | paused (0→0) | PASS | — |
+| Homepage search → marketplace q | results match data | q=camera → id 3 (matches) | PASS | — |
+| Marketplace filters/sort (6 combos) | cards == getProducts() | exact match all 6 | PASS | — |
+| Marketplace empty state / clear / refresh-params | empty msg + 0 count; reset; persist | all correct | PASS | — |
+| Back/forward through filter changes | — | replaceState: no history entries per filter change | PARTIAL | by design; noted |
+| Card favorite toggle | persist + aria-pressed, no nav | works; double-click consistent | PASS | — |
+| Detail favorite toggle | storage + all buttons sync | 2 buttons both pressed=true | PASS | — |
+| Product render / not-found id | render; 99999 → not-found | both work | PASS | — |
+| Not-found block hidden on valid product | hidden | **visible (349 px, display:flex despite hidden attr)** | FAIL | css/product-detail.css:121 missing `[hidden]` guard |
+| Gallery main image visible | photo shown | **placeholder overlay covers it** (elementFromPoint=placeholder; img loaded nw=800 underneath) | FAIL | css/product-detail.css:224 missing `[hidden]` guard |
+| product.html h-overflow @1024/1280 | none | scrollW>clientW; offenders .product-actions__secondary, .btn--secondary.btn--lg | FAIL | — |
+| product.html h-overflow @1440/768/390/360 | none | none | PASS | — |
+| Modal ESC / X / overlay-click / repeat ×3 | close, stable | all pass (overlay via real mouse click) | PASS | — |
+| Double-click modal trigger | single modal | **2 modals open** | FAIL | no open-guard |
+| Message Seller send | send + close | message flow runs but **modal stays open** | FAIL | — |
+| Make Offer valid submit | submit + close | **modal stays open** | FAIL | — |
+| Make Offer empty | rejected | stays open, no submit | PASS | — |
+| Share button | Web Share → fallback | fallback modal, no severe errors | PASS | native share untestable headless (§8) |
+| Header search on product.html / profile.html | navigates to marketplace | **dead (Enter no-op)** | FAIL | matches TODO.md known bug |
+| Create-listing empty/invalid | field errors, disabled submit | all shown | PASS | — |
+| Create-listing valid submit | product page + persisted + count 16 | product.html?id=16, 16 cards | PASS | — |
+| Create-listing triple-click | ≤1 product | stored=1 | PASS | — |
+| Create-listing cancel | confirm modal | opens | PASS | confirm-navigate NOT TESTED (crash) |
+| Create-listing image URL validation | reject unsafe URLs | accepts `…a" onerror="alert(1)` (protocol-only check) | FAIL | stored XSS via ProductDetail.js:184/:204 unescaped src |
+| Profile render/stats/listings/favorites | populated | all populated after creating listing | PASS | — |
+| Profile settings save + persistence + invalid username | save, persist, reject | all pass | PASS | — |
+| Logout | confirm modal, session cleared, redirect | clears session → index.html | PASS | confirm btn not danger-styled; per-user keys remain |
+| Messages seeds/thread/send/auto-reply | 3 convs, send, reply ~2 s, persisted | 1→2→3, persisted | PASS | — |
+| Messages tabs/search-empty | filter, empty state | work | PASS | — |
+| Messages `?product=` deep link | opens thread | opens + creates conv, strips param; **not restored after refresh** | PARTIAL | replaceState by design |
+| Requests seeds/form/validation | disabled-empty, inline errors | pass | PASS | — |
+| Requests valid post | mine card, persisted | mine=1, total 4, persisted | PASS | — |
+| Requests chips/search | filter, empty state | work | PASS | — |
+| Requests two-step delete | confirm → delete → persist | "Confirm delete?" → removed + persisted | PASS | — |
+| "I have this" button | opens related conversation | href=messages.html, no product/request param | PARTIAL | no context |
+| Keyboard: first TAB → skip link | skip link visible w/ ring | first focusable in DOM; :focus rule applies (outline rendered) | PASS | trusted-key TAB unverifiable headless (§8) |
+| Focus-visible rings | visible on interactive elements | 3 px violet ring observed | PASS | — |
+| Skip links all pages | present | all 8 legacy pages + HomePage.jsx:594 | PASS | — |
+| Console errors | zero | 0 warnings; SEVERE only expected login-failure log + test-harness 404s | PASS | Login.js:201 logs expected failure as console.error |
+| localStorage data isolation per user | per-user keys | redeal_favorites_<uid>, redeal_messages_<uid> confirmed | PASS | — |
+| Plaintext password storage | hashed | **plaintext in redeal_users** (auth.js:167,208,299) | FAIL | prototype-only, flagged in docs |
+
+## 5. UI/UX Improvement List
+
+Visual (evidence: 30 full-page screenshots at 1440/390, anon+authed):
+- Product page: main gallery image invisible behind placeholder (defect #2) and
+  a stray "Product Not Found" section under every product (defect #1) — fix the
+  two `[hidden]` guards and the page is immediately cleaner.
+- Product action bar overflows horizontally at 1024–1280 (defect #3) — allow
+  wrap or shrink secondary buttons.
+- Logout confirm button should use a destructive style (`btn--danger` exists in
+  the system) — currently two identical `btn--secondary` buttons.
+- Category shortcut chips slightly overflow at 390 px on the homepage
+  (offenders `.category-shortcuts__item`; no page h-scroll, but chips clip) —
+  allow horizontal scroll-snap on that row.
+- Created listings show the generic Unsplash photo and seller rating 0.0 —
+  prefer a local neutral placeholder and hide the rating block when 0 reviews.
+- Marketplace: consider result count placement and skeleton loaders (a
+  `.skeleton` component already exists in components.css).
+- Messages: empty thread pane is good; add product thumbnail/link context in
+  the thread header (currently text-only).
+- Requests: "I have this" should deep-link with context (defect noted above).
+
+Interaction:
+- Modal open guard (defect #5) and close-on-success for message/offer (defect #6).
+- Wire the header search on product.html/profile.html (give the input an id and
+  reuse the homepage behavior → `marketplace.html?q=`), or remove it there.
+- Honor `?redirect=` on login/signup as a fallback to sessionStorage.
+- Restore the open thread after refresh when arriving via `?product=` (or keep
+  the param instead of stripping it).
+- Marketplace filter state uses replaceState — if history stepping through
+  filters is desired, switch to pushState.
+
+Accessibility:
+- Skip links and focus rings verified working; keep the `[hidden]` guards in
+  mind — two were missing (defects #1/#2 are also a11y-visible bugs).
+- Verify color contrast of `--color-text-muted` (#A39EAD) on white for meta
+  text (borderline for small text; used for timestamps/placeholders).
+- Touch targets: FAB and nav items measured fine; keep ≥44 px.
+
+## 6. Technical Issues (file — description — why it matters — solution)
+
+1. `js/pages/ProductDetail.js:184,204` — `src="${product.image}"` unescaped.
+   Why: stored XSS — a created listing's imageUrl containing `" onerror=…`
+   breaks out of the attribute (validator at `js/pages/CreateListing.js:123-138`
+   allows quotes). Solution: escape with `escapeHtml()` (already imported) or
+   set via `setAttribute`; also harden the URL validator (reject quotes/whitespace,
+   allow-list image extensions or fetch-and-verify).
+2. `js/data/auth.js:167,208-209,299` — plaintext passwords in localStorage.
+   Why: anyone with devtools reads all credentials. Solution: prototype-only —
+   keep the in-code warning, never ship; if a backend is added, hash server-side.
+3. `css/product-detail.css:121` / `:224` — missing `[hidden]` guards
+   (`.product-not-found`, `.gallery__placeholder`). Why: `display:flex` beats the
+   UA `[hidden]` rule → defects #1/#2. Solution: add
+   `.product-not-found[hidden], .gallery__placeholder[hidden] { display:none }`
+   (pattern already used at components.css:708, 1268, 1835, create-listing.css:267…).
+4. `css/product-detail.css` (`.product-actions__secondary`) — overflow at
+   1024/1280. Solution: `flex-wrap: wrap` / `min-width:0` on the action row.
+5. `product.html:40`, `profile.html:35` — `.header__search-input` with no id and
+   no handler. Solution: wire like HomePage.jsx:93/100 or remove from these pages.
+6. `js/pages/ProductDetail.js` (modal open handlers) — no re-entrancy guard;
+   double-click opens 2 modals. Solution: ignore if `.modal-overlay--open` exists
+   or debounce; close modal after successful send/offer (defect #6).
+7. `js/data/auth.js:340-342` + `js/pages/Login.js`/`Signup.js` — `?redirect=`
+   query param ignored. Solution: `getRedirectUrl()` should fall back to
+   `new URLSearchParams(location.search).get('redirect')` (validate it's a local
+   `.html` path to avoid open redirects).
+8. `js/data/auth.js:6` ↔ `js/utils/favorites.js:6` — circular import. Why: works
+   by luck of hoisting; fragile. Solution: move `migrateLegacyFavorites` into
+   auth.js or a third module both import.
+9. `css/login.css:11`, `css/signup.css:11` — use undefined `--header-height` /
+   `--footer-height`. Solution: define the tokens in `variables.css` or replace
+   with a fixed `min-height: 100vh` pattern.
+10. `js/pages/CreateListing.js:355` — default image is an external Unsplash URL.
+    Why: offline breakage, hotlinking, privacy leak to Unsplash. Solution: local
+    placeholder asset in `assets/images/`.
+11. `css/create-listing.css:319` — `color: transparent !important` (only
+    `!important` in the codebase, in `.btn--loading`). Solution: use a
+    `--btn-loading-color` token instead.
+12. `css/components.css:1178` — hardcoded `%23777180` in a data-URI SVG caret.
+    Solution: inline the SVG with `stroke="currentColor"` or add a token.
+13. Debug `console.log`s in 7 files (`ProductDetail.js:409-421` etc., also
+    Login/Signup/Profile/Marketplace/CreateListing/favorites) — console noise.
+    Solution: strip or gate behind a dev flag. `Login.js:201` logs an expected
+    wrong-password failure as `console.error` — downgrade to warn/debug.
+14. Dead/stale code: `figma_design/` (~24 TeleportHQ files with the deprecated
+    orange theme), empty `assets/icons/` and `assets/images/products_new/`,
+    `assets/images/logo.svg` (24 KB base64 PNG inside an SVG), `report/*.tex`
+    (pre-React, claim "no build step"), README/ARCHITECTURE listings lag the
+    Vite migration. Solution: delete `figma_design/` (already queued in TODO.md),
+    replace logo with a real SVG, refresh docs.
+15. `js/pages/Messages.js:186` — deep-link param stripped via replaceState;
+    refresh loses the open thread. Solution: keep param or restore last-open
+    conversation from sessionStorage.
+16. `js/pages/Requests.js:77` — "I have this" → `messages.html` without context.
+    Solution: `messages.html?product=<id>` (supported) or a request-scoped param.
+17. `Marketplace.js` replaceState — filter changes don't create history entries
+    (by design; if UX review wants Back to step through filters, use pushState).
+18. Logout leaves `redeal_users`, `redeal_favorites_*`, `redeal_messages_*`
+    in localStorage. Solution (privacy): offer "clear my data on this device".
+
+## 7. Competitive Review (vs Facebook Marketplace / Carousell)
+
+ReDeal strengths:
+- Tighter, more consistent design system than either competitor (single-token
+  Electric Violet palette; competitors drift across pages).
+- Campus-scoped trust framing (verified-student messaging, campus meetup copy,
+  safety section on profile) — Carousell has meetup safety tips; FB relies on
+  generic reporting.
+- **Requests board (want-to-buy)** is a real differentiator — neither FB
+  Marketplace nor Carousell has a first-class "post what you're looking for"
+  flow; FB has only "wanted" groups.
+- Shareable filter URLs (query params synced) — FB does this too; Carousell
+  largely does not.
+- Onboarding tutorial and reduced-motion support — ahead of both.
+
+Gaps vs competitors:
+- No image upload (URL string only) and no multi-image gallery — both
+  competitors support multi-photo upload.
+- No real messaging backend (simulated auto-reply), no offer negotiation
+  thread (ReDeal's Make Offer is a one-shot modal), no ratings enforcement,
+  no seller verification badges.
+- Search is plain substring matching across 4 fields — no ranking, typo
+  tolerance, or category-aware boosting (FB/Carousell rank by relevance/recency/
+  location).
+- No location/map browsing, no saved searches or alerts, no pagination or
+  infinite scroll (fine at 15 items; will matter at scale).
+- No edit/delete for own listings (TODO.md already lists it).
+- Favorites are local-only; competitors sync to account.
+
+## 8. Explicitly NOT TESTED / cannot be tested in this environment
+
+- Valid signup submit and real-credential form login via UI: headless Chrome
+  158 crashed the renderer at the signup submit step in all 3 attempts
+  (dump `801cf5a] …`). Validation logic on those forms was tested and passes;
+  demo-bypass login and wrong-password rejection were tested and pass.
+- Confirm-and-navigate on the create-listing cancel modal (crash at that step;
+  the modal opening itself passed).
+- Trusted-keyboard TAB navigation: renderer crashed on ActionChains TAB; skip
+  link verified instead via DOM order (first focusable) and applied `:focus`
+  styles. Run 1 observed a visible 3 px violet focus ring on the header input.
+- Web Share API native sheet (requires a real mobile device/HTTPS context);
+  the clipboard/modal fallback was tested headless.
+- `beforeunload` dialog on create-listing (headless suppresses it).
+- Cross-tab/cross-device sync of localStorage state (single browser profile
+  used).
+- Second browser: only Chrome 158 installed; Edge absent — AGENTS.md asks for
+  two browsers; NOT TESTED in a second engine.
+- Screen reader output (no NVDA/VoiceOver here); ARIA attributes verified
+  statically and via DOM (`aria-pressed`, `aria-modal`, labels, roles).
+- Touch gestures on a real touchscreen.
+- W3C HTML validator submission (kept offline by choice; markup reviewed
+  manually — semantic landmarks, one h1, labels, alt text all present).
+- Lighthouse/performance scoring not run; qualitative notes: 15 product JPGs
+  ≈1.1 MB (largest 163 KB), card images lazy-load, main product image eager;
+  `dist/` ≈1.7 MB total.
+- Any real backend behavior — the project has no backend by design.
+
+## 9. Prioritized Roadmap
+
+Complexity: Low < 1 day, Med = 1–3 days, High = multi-day/multi-file.
+
+### P0 — security / correctness (fix first)
+| # | Problem | Improvement | Impact | Complexity | Files | Dependencies |
+|---|---|---|---|---|---|---|
+| P0-1 | Stored XSS via `product.image` rendered unescaped | escape `src` at ProductDetail.js:184/:204; harden imageUrl validator (reject `"`, whitespace; allow-list schemes) | Critical — script execution from any created listing | Low | js/pages/ProductDetail.js, js/pages/CreateListing.js | none |
+| P0-2 | "Product Not Found" visible on all valid product pages | add `.product-not-found[hidden]{display:none}` | High — confusing/contradictory UI on core page | Low | css/product-detail.css | none |
+| P0-3 | Gallery main image permanently covered by placeholder | add `.gallery__placeholder[hidden]{display:none}` | High — product photos invisible | Low | css/product-detail.css | none |
+
+### P1 — layout / broken interactions
+| # | Problem | Improvement | Impact | Complexity | Files | Dependencies |
+|---|---|---|---|---|---|---|
+| P1-1 | product.html h-overflow at 1024/1280 | wrap/shrink `.product-actions__secondary` | Med | Low | css/product-detail.css | none |
+| P1-2 | Double-click opens 2 modals | open-guard in modal triggers | Med | Low | js/pages/ProductDetail.js, js/components/Modal.js | none |
+| P1-3 | Message/Offer modals don't close after successful submit | close on success + toast | Med | Low | js/pages/ProductDetail.js | none |
+| P1-4 | Dead header search on product/profile | wire to `marketplace.html?q=` (reuse HomePage logic) or remove | Med | Low | product.html:40, profile.html:35, new small handler or Header.js | none |
+| P1-5 | Plaintext passwords in localStorage | keep prototype warning prominent; never deploy; plan backend auth | High (if ever deployed) | High (real fix needs backend) | js/data/auth.js | backend |
+
+### P2 — robustness / polish
+| # | Problem | Improvement | Impact | Complexity | Files | Dependencies |
+|---|---|---|---|---|---|---|
+| P2-1 | `?redirect=` ignored on login/signup | fall back to validated query param in getRedirectUrl | Med | Low | js/data/auth.js, Login.js, Signup.js, auth-guard.js | none |
+| P2-2 | auth.js↔favorites.js circular import | move migrateLegacyFavorites to a shared module | Med (fragility) | Low | js/data/auth.js, js/utils/favorites.js | none |
+| P2-3 | Undefined `--header-height`/`--footer-height` | define tokens in variables.css | Low | Low | css/variables.css, login.css:11, signup.css:11 | none |
+| P2-4 | External Unsplash default image | local placeholder asset | Med (offline/hotlink) | Low | js/pages/CreateListing.js:355, assets/images/ | none |
+| P2-5 | Messages `?product=` lost on refresh | keep param or persist last-open thread | Low | Low | js/pages/Messages.js:186 | none |
+| P2-6 | "I have this" has no context | link `messages.html?product=<id>` | Low | Low | js/pages/Requests.js:77 | none |
+| P2-7 | login/signup don't bounce authed users | redirectIfAuthenticated on both pages | Low | Low | js/pages/Login.js, Signup.js, auth-guard.js | none |
+| P2-8 | console.log noise; login failure as console.error | strip/gate debug logs; downgrade to debug | Low | Low | 7 js files | none |
+| P2-9 | `!important` (create-listing.css:319), hardcoded `%23777180` (components.css:1178) | token-based fixes | Low | Low | css files | none |
+| P2-10 | Logout confirm not danger-styled; per-user keys remain | `btn--danger`; optional "clear my data" | Low | Low | profile page, Profile.js, auth.js | none |
+
+### P3 — cleanup / growth
+| # | Problem | Improvement | Impact | Complexity | Files | Dependencies |
+|---|---|---|---|---|---|---|
+| P3-1 | Dead `figma_design/` (~24 files, deprecated orange), empty asset dirs, base64 logo.svg | delete export + empty dirs; real SVG logo | Low (repo hygiene) | Low | figma_design/, assets/ | none |
+| P3-2 | Stale report/*.tex, README, ARCHITECTURE (pre-React) | refresh docs post-migration | Low | Med | report/, README.md, ARCHITECTURE.md | none |
+| P3-3 | No image upload / multi-image gallery | file input → object URLs → localStorage (or backend) | High (feature) | High | CreateListing.js, ProductDetail.js, Card.js | storage limits |
+| P3-4 | No edit/delete own listing | profile actions on my-listings cards | Med | Med | Profile.js, storage.js, products.js | none |
+| P3-5 | Substring-only search; no ranking | tokenize + score title>category>description>location | Med | Med | js/data/products.js, Marketplace.js | none |
+| P3-6 | No pagination/infinite scroll | IntersectionObserver sentinel | Low now | Med later | Marketplace.js, Card.js | none |
+| P3-7 | Simulated messages | real-time backend (out of prototype scope) | High | High | js/data/messages.js + backend | backend |
+| P3-8 | Marketplace filter history via pushState | optional UX toggle | Low | Low | js/pages/Marketplace.js | none |
+
+### Suggested implementation order
+1. P0-1 (XSS), P0-2, P0-3 — one small CSS/JS pass, same files, ship together.
+2. P1-1 → P1-2 → P1-3 → P1-4 → P1-5-docs (layout + interaction fixes; verify with
+   the responsive sweep at 1024/1280 and the modal tests in the audit scripts).
+3. P2-1 → P2-2 → P2-7 (auth/redirect correctness), then P2-3…P2-10 quick wins.
+4. P3-1 cleanup early (deletes weight), P3-2 docs, then feature work P3-3…P3-7
+   prioritized by user value: image upload > edit/delete listing > search
+   ranking > pagination > real messaging.
+
+Re-verification: the Selenium scripts in the audit scratch dir
+(`%TEMP%\redeal-audit\audit*.py`) can be re-run after fixes — they assert
+exactly the failing checks above (overflow sweep, modal counts, `[hidden]`
+display, filter accuracy, create-listing flow, requests delete, logout).
+
+*End of 2026-12-01 audit entry. No existing files were modified; no fixes were
+implemented, per the audit instructions.*
