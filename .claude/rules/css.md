@@ -43,8 +43,8 @@ Define all reusable values in `variables.css`:
   --color-background: #F7F6FA;
   --color-surface: #FFFFFF;
   --color-text: #191522;
-  --color-text-secondary: #777180;
-  --color-text-muted: #A39EAD;
+  --color-text-secondary: #6B6675;
+  --color-text-muted: #6B6675;
   --color-border: #EAE7F0;
   --color-border-strong: #D8D1E5;
   

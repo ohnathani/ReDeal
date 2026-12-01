@@ -190,6 +190,7 @@ function HeroCarousel() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [failedImages, setFailedImages] = useState(() => new Set());
 
   useEffect(() => {
     const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -237,7 +238,18 @@ function HeroCarousel() {
             tabIndex={index === activeIndex ? 0 : -1}
             key={product.id}
           >
-            <img src={product.image} alt={product.title} />
+            {failedImages.has(product.id) ? (
+              <div className="hero-carousel__placeholder" role="img" aria-label={`${product.title} image unavailable`}>
+                Image unavailable
+              </div>
+            ) : (
+              <img
+                src={product.image}
+                alt={product.title}
+                loading={index === 0 ? 'eager' : 'lazy'}
+                onError={() => setFailedImages((prev) => new Set(prev).add(product.id))}
+              />
+            )}
             <span className="hero-carousel__details">
               <span className="hero-carousel__category">{getCategoryName(product.category)}</span>
               <span className="hero-carousel__title">{product.title}</span>
@@ -629,6 +641,15 @@ export default function HomePage() {
           <div className="category-shortcuts__list">
             {homeCategories.map((categoryId) => (
               <a className="category-shortcuts__item" href={`marketplace.html?category=${categoryId}`} key={categoryId}>
+                <img
+                  className="category-shortcuts__thumb"
+                  src={`assets/images/categories/${categoryId}.jpg`}
+                  alt=""
+                  aria-hidden="true"
+                  loading="lazy"
+                  width="28"
+                  height="28"
+                />
                 {getCategoryName(categoryId)}
               </a>
             ))}

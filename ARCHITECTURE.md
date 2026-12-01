@@ -25,8 +25,8 @@ The complete design token palette is centralized in `css/variables.css`. This is
   --color-background: #F7F6FA;
   --color-surface: #FFFFFF;
   --color-text: #191522;
-  --color-text-secondary: #777180;
-  --color-text-muted: #A39EAD;
+  --color-text-secondary: #6B6675;
+  --color-text-muted: #6B6675;
   --color-border: #EAE7F0;
   --color-border-strong: #D8D1E5;
 
@@ -126,8 +126,8 @@ The complete design token palette is centralized in `css/variables.css`. This is
     --color-background: #141218;
     --color-surface: #1C1A22;
     --color-text: #F2F0F7;
-    --color-text-secondary: #A39EAD;
-    --color-text-muted: #777180;
+    --color-text-secondary: #6B6675;
+    --color-text-muted: #6B6675;
     --color-border: #2D2A38;
     --color-border-strong: #3D3A4A;
     --color-lavender-soft: #2E2A3E;
@@ -518,15 +518,14 @@ export async function fetchJson(url, options = {}) {
 ```
 assets/
 ├── images/
-│   ├── hero.jpg           # Large images
-│   ├── avatar.png         # UI images
-│   └── favicon.ico        # Favicon
+│   ├── products/          # 15 local real photos for seed products (see IMAGE_SOURCES.md)
+│   ├── categories/        # 6 local real photos for homepage category chips (see IMAGE_SOURCES.md)
+│   └── placeholder.svg    # Local fallback image (no external requests at runtime)
+├── favicon.svg / apple-touch-icon.svg / manifest icons
 ├── fonts/
 │   └── (woff2 files if self-hosting)
 └── icons/
-    ├── icon-home.svg      # Inline or <use>
-    ├── icon-menu.svg
-    └── sprites.svg        # SVG sprite sheet
+    └── (SVG icons; inline SVG is used throughout the pages)
 ```
 
 ### Icon Usage
@@ -596,10 +595,11 @@ vite.config.js     → all nine production HTML inputs
 ## Security
 
 - **No `eval()` or `new Function()`**
-- **Sanitize user input** before DOM insertion (escapeHtml utility)
+- **Sanitize user input** before DOM insertion (escapeHtml/escapeAttr utilities; no `innerHTML` with user data)
 - **CSP headers** when deployed (configure on server)
 - **HTTPS only** in production
 - **No inline scripts** — CSP friendly
+- **Prototype limitation (honest)**: authentication stores plaintext passwords in `localStorage` with fake credentials only — this is a coursework prototype, not deployable auth. Do not add real accounts or claim hashing.
 
 ---
 

@@ -27,7 +27,7 @@ function init() {
     return;
   }
 
-  console.log('Create Listing page initialized');
+  // Create Listing page initialized
 
   // Populate category dropdown
   populateCategories();
@@ -126,6 +126,10 @@ const validators = {
   imageUrl: (value) => {
     const trimmed = value.trim();
     if (!trimmed) return null; // Optional
+    // Reject anything that could break out of an HTML attribute or smuggle markup
+    if (/[\s"'<>`\\]/u.test(trimmed)) {
+      return 'URL must not contain spaces, quotes, or angle brackets';
+    }
     try {
       const url = new URL(trimmed);
       if (url.protocol !== 'http:' && url.protocol !== 'https:') {
@@ -188,7 +192,7 @@ function showError(fieldName, message) {
   if (inputEl) {
     inputEl.style.borderColor = 'var(--color-error)';
     inputEl.setAttribute('aria-invalid', 'true');
-    inputEl.setAttribute('aria-describedby', errorId);
+    // aria-describedby already references the error element in the HTML — don't clobber it
   }
 }
 
@@ -208,32 +212,34 @@ function clearError(fieldName) {
   if (inputEl) {
     inputEl.style.borderColor = '';
     inputEl.removeAttribute('aria-invalid');
-    inputEl.removeAttribute('aria-describedby');
   }
 }
 
 /**
  * Validate a single field
+ * @param {string} fieldName
+ * @param {boolean} [show] - Update error UI (false = silent check for button state)
  */
-function validateField(fieldName) {
+function validateField(fieldName, show = false) {
   const value = getFieldValue(fieldName);
   const error = validators[fieldName](value);
 
   if (error) {
-    showError(fieldName, error);
+    if (show) showError(fieldName, error);
     return false;
   } else {
-    clearError(fieldName);
+    if (show) clearError(fieldName);
     return true;
   }
 }
 
 /**
  * Check if all required fields are valid
+ * @param {boolean} [show] - Show error UI for invalid fields
  */
-function checkFormValidity() {
+function checkFormValidity(show = false) {
   const requiredFields = ['title', 'price', 'category', 'condition', 'description', 'imageUrl'];
-  return requiredFields.map(field => validateField(field)).every(Boolean);
+  return requiredFields.map(field => validateField(field, show)).every(Boolean);
 }
 
 /**
@@ -264,12 +270,12 @@ function setupValidation() {
     els.forEach(el => {
       el.addEventListener('input', () => {
         formDirty = true;
-        validateField(fieldName);
+        validateField(fieldName, true);
         updateSubmitButton();
       });
 
       el.addEventListener('blur', () => {
-        validateField(fieldName);
+        validateField(fieldName, true);
         updateSubmitButton();
       });
     });
@@ -279,7 +285,7 @@ function setupValidation() {
   $$('input[name="condition"]').forEach(radio => {
     radio.addEventListener('change', () => {
       formDirty = true;
-      validateField('condition');
+      validateField('condition', true);
       updateSubmitButton();
     });
   });
@@ -300,8 +306,8 @@ function setupSubmission() {
 
     if (isSubmitting) return;
 
-    // Final validation
-    if (!checkFormValidity()) {
+    // Final validation (show errors on submit attempt)
+    if (!checkFormValidity(true)) {
       // Focus first invalid field
       const firstInvalid = $$('.form-input[aria-invalid="true"], .form-textarea[aria-invalid="true"], .form-select[aria-invalid="true"]')[0];
       if (firstInvalid) firstInvalid.focus();
@@ -352,7 +358,7 @@ function buildProductObject() {
   const condition = getFieldValue('condition');
   const description = getFieldValue('description').trim();
   const location = getFieldValue('location').trim() || 'Philippines';
-  const imageUrl = getFieldValue('imageUrl').trim() || 'https://images.unsplash.com/photo-1560472354-b33ff0c44a43?w=400&h=400&fit=crop';
+  const imageUrl = getFieldValue('imageUrl').trim() || 'assets/images/placeholder.svg';
 
   // Generate next ID using storage.getNextId with merged products array
   const nextId = getNextId(allProducts);

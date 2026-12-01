@@ -41,6 +41,11 @@ export class Modal {
    */
   open() {
     return new Promise((resolve) => {
+      // Single-open guard: if any modal overlay is already open, ignore re-open
+      if (document.querySelector('.modal-overlay')) {
+        resolve();
+        return;
+      }
       this.previousActiveElement = document.activeElement;
 
       // Create overlay

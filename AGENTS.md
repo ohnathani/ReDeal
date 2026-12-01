@@ -61,8 +61,8 @@ ReDeal CMSC 3/
 | `--color-background` | `#F7F6FA` | Main page background |
 | `--color-surface` | `#FFFFFF` | Card surfaces, modals, inputs |
 | `--color-text` | `#191522` | Primary text (dark violet) |
-| `--color-text-secondary` | `#777180` | Secondary text, labels |
-| `--color-text-muted` | `#A39EAD` | Placeholder, disabled, meta text |
+| `--color-text-secondary` | `#6B6675` | Secondary text, labels |
+| `--color-text-muted` | `#6B6675` | Placeholder, disabled, meta text |
 | `--color-border` | `#EAE7F0` | Default borders |
 | `--color-border-strong` | `#D8D1E5` | Emphasized borders, focus rings |
 

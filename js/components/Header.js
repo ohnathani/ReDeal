@@ -35,6 +35,21 @@ export function initHeader({ container } = {}) {
   const user = restoreSession();
   renderAuthSection(user);
 
+  // Wire the header search box on pages that don't handle it themselves
+  // (marketplace/messages/requests use their own ids and handlers)
+  const headerSearchInput = headerElement.querySelector('#header-search');
+  if (headerSearchInput) {
+    headerSearchInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        const q = headerSearchInput.value.trim();
+        window.location.href = q
+          ? `marketplace.html?q=${encodeURIComponent(q)}`
+          : 'marketplace.html';
+      }
+    });
+  }
+
   // Listen for auth events (auth:restore handled by direct call in initHeader)
   window.addEventListener('auth:login', handleAuthChange);
   window.addEventListener('auth:logout', handleAuthChange);

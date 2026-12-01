@@ -5,6 +5,14 @@
 
 @import 'variables.css';
 
+/* === Create Listing Page Title === */
+.create-listing__title {
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  color: var(--color-text);
+  margin: 0 0 var(--space-lg);
+}
+
 /* === Create Listing Header === */
 .create-listing-header {
   padding: var(--space-md) var(--space-lg);
@@ -202,6 +210,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-sm);
+  min-height: 44px;
   padding: var(--space-sm) var(--space-md);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
@@ -316,7 +325,7 @@
 /* Loading state for submit button */
 .btn--loading {
   position: relative;
-  color: transparent !important;
+  color: transparent;
   pointer-events: none;
 }
 

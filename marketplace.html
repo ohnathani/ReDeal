@@ -31,7 +31,8 @@
         <circle cx="11" cy="11" r="8"/>
         <path d="M21 21l-4.35-4.35"/>
       </svg>
-      <input type="search" class="header__search-input" id="search-input" placeholder="Search items, brands, or requests..." aria-label="Search items, brands, or requests">
+      <input type="search" class="header__search-input" id="search-input" placeholder="Search items, brands, or requests..." aria-label="Search items, brands, or requests" role="combobox" aria-expanded="false" aria-controls="search-suggestions" aria-autocomplete="list" autocomplete="off">
+      <div class="search-suggestions" id="search-suggestions" role="listbox" aria-label="Search suggestions" hidden></div>
     </div>
   </header>
 

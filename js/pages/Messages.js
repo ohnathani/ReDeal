@@ -5,6 +5,7 @@ import { initHeader } from '../components/Header.js';
 import { requireAuth } from '../utils/auth-guard.js';
 import { getProduct } from '../data/products.js';
 import { loadConversations, saveConversations, startConversation, makeMessage } from '../data/messages.js';
+import { loadRequests } from '../data/requests.js';
 
 const MAX_LENGTH = 500;
 const REPLY_DELAY_MS = 1200;
@@ -82,6 +83,7 @@ function renderThread() {
   $('#thread-product-title').textContent = conv.productTitle || 'View listing';
   $('#thread-product-price').textContent = Number.isFinite(price) && price > 0 ? `₱${price.toLocaleString()}` : '';
   image.hidden = !conv.productImage;
+  image.onerror = () => { image.hidden = true; }; // hide broken product image
   if (conv.productImage) image.src = conv.productImage;
   const typing = $('#typing');
   typing.hidden = state.typingId !== conv.id;
@@ -93,11 +95,14 @@ function renderThread() {
   log.scrollTop = log.scrollHeight;
 }
 
+const ACTIVE_CONV_KEY = 'redeal_active_conversation';
+
 function openConversation(id) {
   state.activeId = id;
   const conv = getActive();
   if (!conv) return;
   conv.unread = 0;
+  sessionStorage.setItem(ACTIVE_CONV_KEY, id); // survive refresh (URL param is stripped)
   persist();
   renderList();
   renderThread();
@@ -178,11 +183,30 @@ function setupListControls() {
 }
 
 // messages.html?product=<id> opens (or creates) a conversation with that product's seller
+// messages.html?request=<id> opens (or creates) a conversation about a posted request
 function openFromQuery() {
-  const productId = new URLSearchParams(window.location.search).get('product');
-  const product = productId ? getProduct(productId) : null;
-  if (!product) return;
-  openConversation(startConversation(state.list, product).id);
+  const params = new URLSearchParams(window.location.search);
+  const productId = params.get('product');
+  const requestId = params.get('request');
+
+  let target = null;
+  if (productId) {
+    target = getProduct(productId);
+  } else if (requestId) {
+    const req = loadRequests().find((r) => String(r.id) === String(requestId));
+    if (req) {
+      target = {
+        id: String(req.id),
+        title: req.title,
+        price: `₱${req.budget}`,
+        image: '',
+        sellerName: req.authorName || 'Requester',
+        sellerInitials: (req.authorName || '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase(),
+      };
+    }
+  }
+  if (!target) return;
+  openConversation(startConversation(state.list, target).id);
   window.history.replaceState(null, '', window.location.pathname);
 }
 
@@ -195,7 +219,13 @@ function init() {
   setupListControls();
   setupComposer();
   renderList();
-  openFromQuery();
+  // Restore last-opened conversation after refresh; otherwise honor ?product=
+  const savedId = sessionStorage.getItem(ACTIVE_CONV_KEY);
+  if (savedId && state.list.some(c => c.id === savedId)) {
+    openConversation(savedId);
+  } else {
+    openFromQuery();
+  }
 }
 
 onReady(init);

@@ -3,14 +3,14 @@
  * Handles product detail rendering, gallery, favorites, and actions
  */
 
-import { $, $$, createElement, escapeHtml, empty } from '../utils/dom.js';
+import { $, $$, createElement, escapeHtml, escapeAttr, empty } from '../utils/dom.js';
+import { showToast } from '../utils/toast.js';
 import { onReady, delegate } from '../utils/events.js';
 import { getProduct } from '../data/products.js';
+import { getRecentlyViewed, addRecentlyViewed, MAX_RECENTLY_VIEWED } from '../data/recentlyViewed.js';
 import { getCategoryName, getConditionName } from '../data/categories.js';
 import { isFavorite as isFavoriteUtil, toggleFavorite } from '../utils/favorites.js';
 import { Modal, alert } from '../components/Modal.js';
-
-console.log('ProductDetail.js module loaded');
 
 let currentProduct = null;
 let currentImageIndex = 0;
@@ -19,7 +19,6 @@ let currentImageIndex = 0;
  * Initialize the product detail page
  */
 function init() {
-  console.log('Product Detail page initialized');
 
   // Get product ID from URL
   const params = new URLSearchParams(window.location.search);
@@ -40,6 +39,9 @@ function init() {
 
   // Initialize favorites from localStorage
   currentProduct.isFavorite = isFavoriteUtil(currentProduct.id);
+
+  // Record this view in the recently-viewed ring buffer
+  addRecentlyViewed(currentProduct.id);
 
   // Render product
   renderProduct(currentProduct);
@@ -70,7 +72,7 @@ async function shareProduct() {
     }
   } catch (err) {
     if (err.name !== 'AbortError') {
-      console.log('Share cancelled or failed:', err.message);
+      // Share cancelled or failed — no user-facing action needed
     }
   }
 
@@ -125,27 +127,6 @@ function showShareFallbackModal() {
 }
 
 /**
- * Show a temporary toast notification
- */
-function showToast(message) {
-  // Remove existing toast
-  const existing = $('.toast');
-  if (existing) existing.remove();
-
-  const toast = createElement('div', { class: 'toast', role: 'status', 'aria-live': 'polite' }, message);
-  document.body.appendChild(toast);
-
-  // Animate in
-  requestAnimationFrame(() => toast.classList.add('toast--show'));
-
-  // Remove after delay
-  setTimeout(() => {
-    toast.classList.remove('toast--show');
-    setTimeout(() => toast.remove(), 300);
-  }, 3000);
-}
-
-/**
  * Render the product detail page
  */
 function renderProduct(product) {
@@ -181,7 +162,7 @@ function renderProduct(product) {
         <div class="gallery__main" role="img" aria-label="${escapeHtml(product.title)} main image">
           <img
             class="gallery__main-image"
-            src="${product.image}"
+            src="${escapeAttr(product.image)}"
             alt="${escapeHtml(product.title)}"
             loading="eager"
           >
@@ -201,7 +182,7 @@ function renderProduct(product) {
             aria-label="${escapeHtml(product.title)}"
             data-index="0"
           >
-            <img src="${product.image}" alt="" loading="lazy">
+            <img src="${escapeAttr(product.image)}" alt="" loading="lazy">
           </button>
         </div>
       </section>
@@ -319,6 +300,39 @@ function renderProduct(product) {
       </button>
       <button class="action-bar__item btn btn--primary btn--block" data-action="make-offer">Make Offer</button>
     </div>
+
+    ${renderRecentlyViewed(product)}
+  `;
+}
+
+/**
+ * Render the recently-viewed strip (excludes the current product; hidden when empty)
+ */
+function renderRecentlyViewed(current) {
+  const items = getRecentlyViewed()
+    .filter((id) => String(id) !== String(current.id))
+    .map((id) => getProduct(id))
+    .filter(Boolean)
+    .slice(0, MAX_RECENTLY_VIEWED);
+
+  if (items.length === 0) return '';
+
+  return `
+    <!-- Recently Viewed -->
+    <section class="recently-viewed" aria-labelledby="recently-viewed-heading">
+      <h2 id="recently-viewed-heading" class="recently-viewed__title">Recently viewed</h2>
+      <div class="recently-viewed__list">
+        ${items.map((p) => `
+          <a class="recently-viewed__card" href="product.html?id=${encodeURIComponent(p.id)}">
+            <img class="recently-viewed__thumb" src="${escapeAttr(p.image)}" alt="" loading="lazy" width="64" height="64">
+            <span class="recently-viewed__info">
+              <span class="recently-viewed__name">${escapeHtml(p.title)}</span>
+              <span class="recently-viewed__price">${escapeHtml(p.price)}</span>
+            </span>
+          </a>
+        `).join('')}
+      </div>
+    </section>
   `;
 }
 
@@ -406,14 +420,8 @@ function setupEventListeners() {
   const mainImage = $('.gallery__main-image');
   const placeholder = $('.gallery__placeholder');
 
-  console.log('Gallery main image:', mainImage);
-  console.log('Image src:', mainImage?.src);
-  console.log('Image complete:', mainImage?.complete);
-  console.log('Image naturalWidth:', mainImage?.naturalWidth);
-
   if (mainImage) {
     const handleLoad = () => {
-      console.log('Image loaded successfully');
       mainImage.classList.remove('gallery__main-image--loading');
       if (placeholder) placeholder.hidden = true;
     };
@@ -443,6 +451,13 @@ function setupEventListeners() {
       // Hide the broken thumbnail image, the button will still be clickable but show nothing
       thumbImg.hidden = true;
       thumbImg.style.display = 'none';
+    });
+  });
+
+  // Recently-viewed thumbnails: hide broken images, card stays clickable
+  $$('.recently-viewed__thumb').forEach(img => {
+    img.addEventListener('error', () => {
+      img.hidden = true;
     });
   });
 }
@@ -479,6 +494,7 @@ function handleFavoriteToggle(event, button) {
 
   const newState = toggleFavorite(currentProduct.id);
   currentProduct.isFavorite = newState;
+  showToast(newState ? 'Added to favorites' : 'Removed from favorites');
 
   // Update all favorite buttons
   const favoriteButtons = $$('[data-action="toggle-favorite"]');
@@ -491,8 +507,6 @@ function handleFavoriteToggle(event, button) {
       svg.setAttribute('fill', newState ? 'currentColor' : 'none');
     }
   });
-
-  console.log(`Favorite toggled: ${currentProduct.id} = ${newState}`);
 }
 
 /**

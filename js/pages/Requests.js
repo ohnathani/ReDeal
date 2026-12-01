@@ -4,11 +4,9 @@ import { $, createElement } from '../utils/dom.js';
 import { delegate, onReady } from '../utils/events.js';
 import { initHeader } from '../components/Header.js';
 import { requireAuth } from '../utils/auth-guard.js';
+import { loadRequests, saveRequests, REQUEST_CATEGORIES as CATEGORIES } from '../data/requests.js';
 
-const STORAGE_KEY = 'redeal_requests';
 const DAY_MS = 86400000;
-// Local list for now; swap for js/data/categories.js if you want one shared source.
-const CATEGORIES = ['Books & Textbooks', 'Electronics', 'Clothing', 'Furniture', 'School Supplies', 'Sports', 'Other'];
 
 const FIELDS = {
   title: { id: 'request-title', validate: (v) => (v.length < 5 ? 'Title must be at least 5 characters.' : '') },
@@ -20,32 +18,7 @@ const FIELDS = {
 const state = { user: null, requests: [], category: 'All', query: '', highlightId: null };
 
 /* ---------- Data ---------- */
-function seedRequests() {
-  const hoursAgo = (h) => new Date(Date.now() - h * 3600000).toISOString();
-  return [
-    { id: 'req_seed_1', title: 'Calculus textbook (Stewart)', category: 'Books & Textbooks', budget: 600, description: 'Any recent edition is fine. Pencil marks okay. Can meet near the library.', authorId: 'seed', authorName: 'Maria S.', createdAt: hoursAgo(2) },
-    { id: 'req_seed_2', title: 'Mini fan or desk lamp', category: 'Electronics', budget: 300, description: 'Looking for something small for a dorm desk. Working condition only.', authorId: 'seed', authorName: 'Jon R.', createdAt: hoursAgo(30) },
-    { id: 'req_seed_3', title: 'Used PE uniform (size M)', category: 'Clothing', budget: 250, description: 'Clean and complete set if possible. Happy to pick up on campus.', authorId: 'seed', authorName: 'Ana L.', createdAt: hoursAgo(72) }
-  ];
-}
-
-function loadRequests() {
-  try {
-    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (Array.isArray(stored)) return stored;
-  } catch (err) {
-    console.error('Could not read requests', err);
-  }
-  return seedRequests();
-}
-
-function persist() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.requests));
-  } catch (err) {
-    console.error('Could not save requests', err);
-  }
-}
+const persist = () => saveRequests(state.requests);
 
 /* ---------- Rendering ---------- */
 function timeAgo(iso) {
@@ -74,7 +47,7 @@ function renderCard(req) {
       createElement('span', { class: 'request-card__time' }, `${req.authorName} · ${timeAgo(req.createdAt)}`),
       mine
         ? createElement('button', { class: 'request-card__action request-card__action--ghost', type: 'button', dataset: { action: 'delete', id: req.id } }, 'Delete')
-        : createElement('a', { class: 'request-card__action', href: 'messages.html' }, 'I have this')));
+        : createElement('a', { class: 'request-card__action', href: `messages.html?request=${encodeURIComponent(req.id)}` }, 'I have this')));
 }
 
 function renderChips() {

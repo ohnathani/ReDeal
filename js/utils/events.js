@@ -13,7 +13,7 @@
  */
 export function delegate(parent, selector, eventType, handler) {
   const listener = (event) => {
-    const target = event.target.closest(selector);
+    const target = event.target instanceof Element ? event.target.closest(selector) : null;
     if (target && parent.contains(target)) {
       handler.call(target, event, target);
     }

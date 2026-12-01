@@ -107,25 +107,25 @@ export function initProductFavorites(products, userId) {
   });
 }
 
-/**
- * Migrate legacy favorites to user-scoped key
- * Called on first login after Phase 4
- * @param {string} userId - User ID
- */
-export function migrateLegacyFavorites(userId) {
-  try {
-    const legacyKey = BASE_STORAGE_KEY;
-    const userKey = getStorageKey(userId);
+// Note: legacy-favorites migration lives in js/data/auth.js (migrateLegacyFavorites)
+// to avoid a circular import — favorites.js imports auth.js, not the reverse.
 
-    // Only migrate if user key doesn't exist yet
-    if (localStorage.getItem(userKey)) return;
-
-    const legacyData = localStorage.getItem(legacyKey);
-    if (legacyData) {
-      localStorage.setItem(userKey, legacyData);
-      console.log('Migrated legacy favorites to user-scoped key');
-    }
-  } catch (e) {
-    console.warn('Failed to migrate favorites:', e);
-  }
-}
+// Cross-tab sync: the storage event fires only in OTHER tabs, so re-dispatch
+// favorites:changed locally for each id that changed there.
+window.addEventListener('storage', (event) => {
+  if (!event.key || !event.key.startsWith(`${BASE_STORAGE_KEY}_`)) return;
+  const userId = event.key.slice(BASE_STORAGE_KEY.length + 1);
+  let prev = [];
+  let next = [];
+  try { prev = JSON.parse(event.oldValue || '[]'); } catch { prev = []; }
+  try { next = JSON.parse(event.newValue || '[]'); } catch { next = []; }
+  const changed = [
+    ...next.filter((id) => !prev.includes(id)).map((id) => ({ id, isFavorite: true })),
+    ...prev.filter((id) => !next.includes(id)).map((id) => ({ id, isFavorite: false })),
+  ];
+  changed.forEach((c) => {
+    window.dispatchEvent(new CustomEvent('favorites:changed', {
+      detail: { ...c, userId, crossTab: true },
+    }));
+  });
+});
