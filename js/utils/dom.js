@@ -128,6 +128,20 @@ export function escapeHtml(text) {
 }
 
 /**
+ * Escape a value for use inside a double-quoted HTML attribute (prevents attribute breakout)
+ * @param {string} value - Attribute value to escape
+ * @returns {string}
+ */
+export function escapeAttr(value) {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/**
  * Safely set HTML content (sanitizes if needed)
  * @param {Element} element - Target element
  * @param {string} html - HTML string

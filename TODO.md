@@ -29,7 +29,7 @@ Task tracking for the ReDeal project.
 
 | Status | Priority | Type | Task | Details |
 |--------|----------|------|------|---------|
-| `[ ]` | LOW | FIX | Verify header search on `index.html` and `product.html` | The search inputs have no `id`; confirm they do something, or wire them to the Marketplace search |
+| `[x]` | LOW | FIX | Verify header search on `index.html` and `product.html` | Done 2026-12-01 (P1-02): header search wired on `product.html` and `profile.html` (submits to `marketplace.html?q=`); homepage search is handled by the React homepage |
 
 ---
 
@@ -37,14 +37,14 @@ Task tracking for the ReDeal project.
 
 | Status | Priority | Type | Task | Details |
 |--------|----------|------|------|---------|
-| `[ ]` | MED | TECH | Verify Phase 4 in the browser | Auth was implemented and source-fixed (Luna Review 14), but no browser close-out is recorded in `IMPLEMENTATION_LOG.md`. Run the checklist in `PHASE_4_AUTH_PLAN.md` section 13 and log the result |
+| `[x]` | MED | TECH | Verify Phase 4 in the browser | Done 2026-12-01: full browser audit + journey regression recorded in `IMPLEMENTATION_LOG.md` (14 journeys, 9 routes, console clean) |
 | `[ ]` | MED | TECH | Plaintext passwords in localStorage | Acceptable only for this prototype with fake credentials. Do not deploy without real backend auth |
-| `[ ]` | MED | DOCS | Bring README and ARCHITECTURE up to date | Project structure should list `js/pages/`, `js/data/`, `tools/`, and the extra CSS and HTML pages |
-| `[ ]` | LOW | TECH | Cross-tab favorites sync | Add `storage` event listener for cross-tab sync |
+| `[x]` | MED | DOCS | Bring README and ARCHITECTURE up to date | Done 2026-12-01 (P3-07): structure, tokens, asset layout, security note refreshed |
+| `[x]` | LOW | TECH | Cross-tab favorites sync | Done (P2-05): `storage` event listener in `js/utils/favorites.js` syncs favorites across tabs |
 | `[ ]` | LOW | TECH | Multi-image gallery support | Extend product data model to support multiple images |
-| `[ ]` | LOW | TECH | Figma design directory cleanup | Remove or archive `figma_design/` directory |
+| `[ ]` | LOW | TECH | Figma design directory cleanup | Remove or archive `figma_design/` directory (confirm with user before deleting) |
 | `[ ]` | LOW | TECH | Convert product photos to WebP | Local JPGs added about 1 MB to the repo (noted in the log for Phase 9 polish) |
-| `[ ]` | LOW | TECH | Accessibility audit | Planned as Phase 5 in the log |
+| `[x]` | LOW | TECH | Accessibility audit | Done 2026-12-01 (P3-05): 9 routes × 6 widths (1440/1280/1024/768/390/360), anon + authed — zero h-overflow, 44×44px targets, one visible h1, skip link first, AA contrast, keyboard modal flows; see `IMPLEMENTATION_LOG.md` |
 | `[ ]` | LOW | TECH | TeleportHQ cleanup | Planned as Phase 6 in the log |
 
 ---
@@ -70,15 +70,14 @@ Task tracking for the ReDeal project.
 
 ## Prioritized Tasks (Next Steps)
 
-1. **Verify Phase 4 in the browser** and record the result in `IMPLEMENTATION_LOG.md`
-2. **Update README.md and ARCHITECTURE.md** to match the current file structure
-3. **Request system** — seller inbox, accept/decline
-4. **Edit / delete listing**
-5. **Image upload for listings** — client-side preview and validation
-6. **Search improvements** — debounced, suggestions
-7. **Icon system** — remove duplicated SVG markup
-8. **Rating/review system**
-9. **PWA enhancements**
+1. ~~**P3-06 final regression** — 14 journeys at 6 widths + both Selenium suites + console SEVERE=0~~ **Done 2026-12-01**: smoke 43/43, animations 21/21, 9-route × 6-width sweep 32/32, journey suites green, console SEVERE=0 (results in `IMPLEMENTATION_LOG.md` P3-06)
+2. **Request system** — seller inbox, accept/decline (deferred, P3-04: needs a backend)
+3. **Edit / delete listing** (deferred, P3-04)
+4. **Image upload for listings** (deferred, P3-04: client-side only possible, storage limits)
+5. **Search improvements** — debounced, suggestions
+6. **Icon system** — remove duplicated SVG markup
+7. **Rating/review system**
+8. **PWA enhancements**
 
 ---
 
@@ -103,6 +102,7 @@ Task tracking for the ReDeal project.
 | 2026-11-22 | Requests page | Post form, category chips, search, sample requests |
 | 2026-11-22 | Messages page | Conversation list, thread, quick replies; replies simulated |
 | 2026-11-22 | Page consistency fixes | Requests page uses shared layout; logo removed from messages; `header__auth` added to login/signup; favicon tool moved to `tools/`; `sell.html` removed; manifest paths fixed (console clean on Requests page) |
+| 2026-12-01 | React/Vite homepage migration + improvement program (P0–P3) | Homepage migrated to React/Vite with scroll feedback and reveals; XSS escaping, `[hidden]` guards, overflow fixes, modal single-open guard, header search wiring, `?redirect=` support, site-wide toast, local placeholder image, CSS-only microinteractions (reduced-motion safe), category photos + `IMAGE_SOURCES.md`, recently-viewed strip, full responsive/a11y sweep (P3-05), and final regression (P3-06: smoke 43/43, animations 21/21, console SEVERE=0) — all browser-verified; see `IMPLEMENTATION_PLAN.md` / `IMPLEMENTATION_LOG.md` |
 
 ---
 

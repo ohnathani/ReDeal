@@ -1134,3 +1134,393 @@ display, filter accuracy, create-listing flow, requests delete, logout).
 
 *End of 2026-12-01 audit entry. No existing files were modified; no fixes were
 implemented, per the audit instructions.*
+
+---
+
+# Implementation Log — P0/P1 Fix Batch, Date: 2026-12-01
+
+Executed per IMPLEMENTATION_PLAN.md (created 2026-12-01, approved plan). All fixes
+verified with `npm run build` + ad-hoc Selenium scripts in `%TEMP%\redeal-audit\`
+(p001.py, p001b.py, p002.py, p1.py, p1b.py, p1c.py) against the built `dist/`.
+
+## P0-01 — Stored XSS via product image src — FIXED, PASS
+- Root cause: `src="${product.image}"` unescaped at js/pages/ProductDetail.js:184/:204;
+  the imageUrl validator (CreateListing.js) accepted quotes.
+- Fix: new `escapeAttr()` in js/utils/dom.js (escapes & < > " '); both img src
+  attributes now use it; validator rejects whitespace/quotes/angle-brackets and
+  non-http(s) protocols.
+- Evidence: injected created product with image `x" onerror="window.__xss=1` →
+  `window.__xss` unset, img has no onerror attribute, src attribute holds the raw
+  escaped string (browser requests it as one URL → 404), page renders (p001b PASS).
+  Validator: quote-breakout rejected with error + submit disabled; valid https URL
+  accepted; `javascript:` rejected (p001 PASS). Seed images still load.
+
+## P0-02 — `[hidden]` overridden by author display — FIXED, PASS
+- Root cause: `.product-not-found` and `.gallery__placeholder` set `display:flex` with
+  no `[hidden]` guard in css/product-detail.css.
+- Fix: added `.product-not-found[hidden]{display:none}` and
+  `.gallery__placeholder[hidden]{display:none}`.
+- Evidence (p002 PASS): product.html?id=1 → not-found computed display:none, height 0;
+  placeholder display:none; elementFromPoint at gallery center = IMG.gallery__main-image;
+  id=99999 still shows not-found (display:flex, 349px).
+
+## P0-03 — product.html horizontal overflow at 1024/1280 — FIXED, PASS
+- Fix: `.product-actions__secondary` gets `flex-wrap: wrap`; both action rows' buttons
+  get `min-width: 0` (css/product-detail.css).
+- Evidence (p002 PASS): `scrollWidth === clientWidth` on product.html at
+  1440/1280/1024/768/390/360, anon and authed.
+
+## P1-01 — Double-open modals — FIXED, PASS
+- Fix: single-open guard at the top of `Modal.open()` (js/components/Modal.js) — no-ops
+  if a `.modal-overlay` already exists.
+- Evidence (p1 PASS): triple-click Message Seller → exactly 1 overlay; X closes it.
+
+## P1-02 — Dead header search on product/profile — FIXED, PASS
+- Fix: `id="header-search"` added to the inputs in product.html:40 and profile.html:35;
+  shared Enter handler in js/components/Header.js initHeader → `marketplace.html?q=...`
+  (marketplace/messages/requests keep their own ids/handlers — verified not double-wired).
+- Evidence (p1c PASS): product.html and profile.html header search navigate to
+  marketplace.html?q=denim / ?q=watch with filtered results (cards=1 for "watch").
+
+## P1-03 — `?redirect=` query param ignored — FIXED, PASS
+- Fix: `getRedirectUrl()` (js/data/auth.js) falls back to a sanitized `?redirect=` param
+  (local `.html` paths only; protocols/protocol-relative/backslashes rejected).
+- Evidence (p1 PASS): login.html?redirect=profile.html → lands on profile.html after
+  demo login; ?redirect=https://evil.com/x → rejected, lands on index.html.
+
+## P1-04 — Undefined --header-height/--footer-height — FIXED, PASS
+- Fix: tokens defined in css/variables.css (--header-height: 80px, --footer-height:
+  84px; measured via headless Chrome: header 80px desktop / 49px @390, footer 84px @390).
+- Evidence (p1 PASS): login.html .auth-main computed min-height resolves to 585px @1440.
+
+## P1-05 — Circular import auth.js ↔ favorites.js — FIXED, PASS
+- Fix: `migrateLegacyFavorites` moved into js/data/auth.js (local impl); favorites.js
+  keeps only a comment — graph is now one-directional (favorites → auth).
+- Evidence: build clean; demo login + per-user favorites work (p1/p1b PASS).
+
+## P1-06 — 16 debug console.logs — REMOVED, PASS
+- Removed console.log from ProductDetail.js (was 9), Marketplace.js (2), CreateListing,
+  Login, Profile, Signup, favorites.js; Login wrong-password error downgraded to
+  console.debug. grep: zero console.log left in js/ and src/.
+- Evidence (p1 INFO): console SEVERE=0, LOG=0 across routes exercised.
+
+## P1-07 — Messages refresh loses ?product thread — FIXED, PASS
+- Fix: openConversation persists the active conversation id to sessionStorage
+  (`redeal_active_conversation`); init restores it on refresh before falling back to
+  ?product= (Messages.js).
+- Evidence (p1b PASS): messages.html?product=3 opens thread c_3 (Canon AE-1); plain
+  refresh keeps c_3 active.
+
+*End of P0/P1 fix batch entry. P2 tasks next.*
+
+---
+
+# Implementation Log — P2 Design & Experience Batch, Date: 2026-12-01
+
+All verified in headless Chrome 158 against `dist/` (npm run build clean) via
+%TEMP%\redeal-audit\p2.py and p2fix.py; both tools suites re-run after the batch
+(test_site_smoke.py: all PASS; test_homepage_animations.py: all PASS).
+
+## P2-01 — Shared toast — DONE, PASS
+- New js/utils/toast.js (single role="status"/aria-live="polite" toast, replaces any
+  visible one, auto-dismiss; reduced-motion-safe CSS moved from product-detail.css into
+  components.css); ProductDetail favorite toggle calls showToast('Added/Removed from favorites').
+- Evidence (p2.py PASS): product.html?id=1 toggle → toast role=status, text "Added to
+  favorites", toast--show; gone after ~3.3s.
+
+## P2-02 — Local placeholder instead of external Unsplash fallback — DONE, PASS
+- assets/images/placeholder.svg created (800x600, brand background, "No image"); default
+  image in CreateListing.js is now the local placeholder; IMAGE_SOURCES.md created with the
+  image policy (local only; Unsplash/Pexels for new photos; no AI-generated images; no API keys).
+- Evidence (p2.py PASS): listing created with empty image-url → product.html?id=16 img
+  src=assets/images/placeholder.svg, naturalWidth=800; zero non-same-origin resource requests.
+
+## P2-03 — Image loading hardening — DONE, PASS
+- HomePage.jsx hero: first slide eager, others lazy; onError renders
+  .hero-carousel__placeholder (new CSS in components.css). messages.html thread image
+  loading="lazy"; Messages.js renderThread sets image.onerror → hidden on error.
+- Evidence (p2.py/p2fix.py PASS): hero loadings [eager, lazy, lazy]; forced bad src →
+  placeholder shows. Thread image loading=lazy; forced error → hidden=true.
+
+## P2-04 — "I have this" request context — DONE, PASS (after root-cause fix)
+- Requests.js "I have this" → messages.html?request=<id>; Messages.js openFromQuery handles
+  ?request= via a pseudo-product built from the request.
+- ROOT CAUSE FOUND DURING TEST: seed requests were never persisted (loadRequests returned
+  seeds without saving), so localStorage redeal_requests stayed null and Messages could not
+  find them. Fix: new shared js/data/requests.js (REQUESTS_STORAGE_KEY, seedRequests,
+  loadRequests persists seeds on first read, saveRequests); Requests.js and Messages.js use it.
+- Evidence (p2fix.py PASS): after visiting requests.html, redeal_requests=[req_seed_1..3];
+  messages.html?request=req_seed_1 opens c_req_seed_1, thread title "Calculus textbook
+  (Stewart)", name "Maria S.".
+
+## P2-05 — Cross-tab favorites sync — DONE, PASS
+- favorites.js: window 'storage' listener diffs old/new redeal_favorites_<uid> and
+  re-dispatches favorites:changed (crossTab:true) in other tabs.
+- Evidence (p2fix.py PASS): two tabs in the same browser profile; toggling favorite on
+  product 5 in tab A fired {id:'5', fav:true, cross:true} in tab B; tab B localStorage
+  shows ["5"] and the profile favorites grid renders card 5 without reload. (Two separate
+  Chrome instances share no storage — retested with same-profile tabs, the real scenario.)
+
+## P2-06 — Marketplace search suggestions + recent searches — DONE, PASS
+- marketplace.html header input is now a combobox (aria-expanded/controls/autocomplete)
+  with a #search-suggestions listbox; Marketplace.js setupSuggestions(): debounced
+  suggestions from product titles + category names (max 6, role=option buttons, pointerdown
+  apply), recent searches (localStorage redeal_recent_searches, max 5, "Recent searches"
+  label on empty focus), ArrowUp/Down/Enter/Escape keyboard nav with aria-activedescendant;
+  ?q= stays authoritative via applySearch.
+- Evidence (p2.py PASS): "den" → 2 suggestions (Listing+Category), aria-expanded=true;
+  ArrowDown → aria-activedescendant=suggestion-0 + is-active/aria-selected; Enter → q=den
+  in URL, input synced, hidden, 3 cards, recents=['den']; empty focus → Recent list; Escape hides.
+
+## P2-07 — CSS hygiene — DONE, PASS
+- Single !important removed from css/create-listing.css (.btn--loading color:transparent,
+  safe by cascade order); select caret data-URI now stroke='currentColor'.
+- Evidence (p2.py PASS): caret background-image renders; .btn--primary.btn--loading computes
+  color rgba(0,0,0,0). grep: zero !important outside .visually-hidden.
+
+## P2-08 — Redirect-if-authenticated on login/signup — DONE, PASS
+- Login.js/Signup.js init calls redirectIfAuthenticated(pendingRedirect || 'index.html').
+- Evidence (p2.py PASS): while authed, login.html and signup.html both bounce to /index.html.
+
+## Regression after P2 batch
+- npm run build clean; tools/test_site_smoke.py ALL PASS (incl. zero console errors);
+  tools/test_homepage_animations.py ALL PASS; console SEVERE=0 across exercised routes
+  (p2.py health sweep: no h-overflow, h1=1 on all six checked pages).
+
+*End of P2 batch entry. P2-09 (UI/UX polish pass) next.*
+
+## P2-09 — UI/UX polish pass (all 9 pages) — DONE, PASS, Date: 2026-12-01
+- Reviewed full-page screenshots of all 9 routes at 1440 and 390, anon + authed
+  (%TEMP%\redeal-audit\shots9.py). Site is already cohesive: Electric Violet #5E17EB
+  primary actions everywhere, lavender selected states, consistent header/footer,
+  card hover lift exists (components.css .product-card:hover), bottom-nav clearance
+  on mobile exists (main.css padding-bottom calc), empty states render on
+  marketplace/profile/messages.
+- Defect found & fixed: create-listing.html showed all field errors (red borders +
+  messages) on initial load because updateSubmitButton() ran visible validation.
+  Fix in js/pages/CreateListing.js: validateField(fieldName, show=false) is silent by
+  default; input/blur/change handlers pass show=true; submit calls checkFormValidity(true).
+  Also stopped showError/clearError from clobbering the HTML aria-describedby
+  ("title-error title-hint" etc. stay intact).
+- Evidence (p209.py, all PASS): fresh create-listing load → 0 visible errors, submit
+  disabled; empty submit → 5 errors shown, stays on page, aria-invalid=true,
+  aria-describedby preserved; filling the form clears errors and enables submit; valid
+  submit navigates to product.html?id=<new> with local placeholder image. Marketplace
+  empty state shows the query. Console SEVERE=0. tools/test_site_smoke.py re-run: green.
+
+*End of P2-09 entry. P3-01 (CSS-only microinteractions) next.*
+
+## P3-01 — CSS-only microinteractions (respecting prefers-reduced-motion) — DONE, PASS, Date: 2026-12-01
+- Appended a microinteraction block to css/components.css: every new motion is inside
+  `@media (prefers-reduced-motion: no-preference)` — .btn transition + :active
+  translateY(1px) press, .product-card__favorite / .favorite-btn :active scale press,
+  .fab hover lift (-2px) / :active scale(0.94), .bottom-nav__item :active dip,
+  .chat__chip :active scale(0.96). A companion `@media (prefers-reduced-motion: reduce)`
+  block neutralizes all of those transforms (transform: none) so reduced-motion users
+  get instant states. All durations use --transition-* tokens; no new colors, no
+  !important, no JS.
+- Root cause note: earlier probe (p301.py) gave weak identity-matrix results; real
+  verification used CDP CSS.forcePseudoState + forced reflow (p301b.py).
+- Evidence (p301b.py, all PASS): no-preference — card :hover transform
+  matrix(1,0,0,1,0,-2), .fab :hover matrix(1,0,0,1,0,-2), .btn :active matrix(1,0,0,1,1,0);
+  reduce (Emulation.setEmulatedMedia prefers-reduced-motion=reduce) — all three compute
+  to "none". Toast transitionProperty = transform,opacity (motion-safe via its reduce
+  block). Console SEVERE=0. tools/test_homepage_animations.py re-run after the change:
+  ALL PASS incl. reduced-motion probes.
+
+## P3-02 — Local real-photo library: category thumbnails on homepage — DONE, PASS, Date: 2026-12-01
+- Downloaded 6 real photos directly from Unsplash (free Unsplash License, no API key,
+  NO AI-generated images, never hotlinked) at ?w=400&q=75&fm=jpg&fit=max into
+  assets/images/categories/: electronics.jpg 13,472 B (Christopher Gower),
+  clothing.jpg 34,607 B (Clark Street Mercantile), furniture.jpg 15,848 B
+  (Phillip Goldsberry), books.jpg 26,123 B (Daria Nepriakhina), sports.jpg 29,004 B
+  (Braden Collum), accessories.jpg 28,245 B (John Torcasio). Each photo was visually
+  verified to match its category before shipping; authors resolved via
+  unsplash.com/napi search matched on the images.unsplash.com photo ID.
+- Wired into the homepage category chips: src/HomePage.jsx now renders
+  <img class="category-shortcuts__thumb" src="assets/images/categories/<id>.jpg"
+  alt="" aria-hidden="true" loading="lazy" width="28" height="28"> inside each
+  .category-shortcuts__item; css/components.css adds .category-shortcuts__thumb
+  (28×28, radius-full, object-fit: cover, lavender bg fallback) and a gap on the chip.
+  Plain relative paths — same pattern as product images, works in dev and dist
+  (verified present under dist/assets/images/categories/ after npm run build).
+- IMAGE_SOURCES.md updated: policy + 6 new rows (file, size, source URL, author, photo
+  page, Unsplash License, fetched 2026-12-01) + change-log entry. Decision documented:
+  the planned assets/images/products_new/ is NOT needed — all 15 seed products already
+  ship local real photos under assets/images/products/ (~1.06 MB), so no duplicate
+  downloads were made.
+- Evidence (p302.py, 9/9 PASS against dist build): 6 chips render; all 6 thumbs are
+  local category JPGs with naturalWidth>0, loading=lazy, 28×28, alt="" aria-hidden;
+  computed border-radius 9999px + object-fit cover; no h-overflow at 1440 or 390
+  (chip row scrolls internally on mobile); zero broken images; zero external image
+  requests (performance entries); chip click → marketplace.html?category=electronics;
+  console SEVERE=0. Screenshots d1440_home_p302.png / m390_home_p302.png reviewed —
+  circular photo thumbs render inside the violet pill chips at both widths.
+- Regression: npm run build clean; tools/test_homepage_animations.py ALL PASS;
+  tools/test_site_smoke.py re-run (see smoke_p302.log).
+
+*End of P3-01/P3-02 entries. P3-03 (recently-viewed strip) next.*
+
+## P3-03 — Recently-viewed strip on the product page — DONE, PASS, Date: 2026-12-01
+- New module js/data/recentlyViewed.js: localStorage key `redeal_recently_viewed`,
+  ring buffer of product IDs — most-recent first, deduplicated, capped at
+  MAX_RECENTLY_VIEWED = 8 (getRecentlyViewed / addRecentlyViewed, silent-fail on
+  storage errors since the feature is non-critical).
+- js/pages/ProductDetail.js: init() records addRecentlyViewed(currentProduct.id) once
+  the product resolves; renderProduct() appends a `<section class="recently-viewed">`
+  after the action bar via renderRecentlyViewed() — excludes the current product,
+  resolves IDs through getProduct(), renders nothing when empty (no empty strip on
+  first view). Cards are `<a href="product.html?id=...">` with a 64×64 lazy thumb
+  (alt="" decorative), 2-line-clamped title, violet price; all interpolated values go
+  through escapeHtml/escapeAttr/encodeURIComponent. Broken thumbs hide via error
+  listener (same pattern as gallery thumbs).
+- css/product-detail.css: new BEM block (.recently-viewed*) — horizontally scrollable
+  card list (scroll-snap, thin scrollbar, same pattern as .category-shortcuts__list),
+  cards 220px, tokens only (radius-lg, lavender-soft hover, primary focus ring,
+  --transition-fast color-only transitions so no reduced-motion concern).
+- Evidence (p303.py, 9/9 PASS against dist build): first view → no strip; visiting
+  ids 1–10 → buffer exactly ['10','9','8','7','6','5','4','3'] (cap 8, MRU first, no
+  dupes); product?id=3 → strip with 7 cards, first card id=10, all thumbs
+  naturalWidth>0 + loading=lazy; reload → strip persists; clicking a card navigates to
+  that product and the strip re-renders excluding the new current product; no
+  h-overflow at 1440 or 390 (strip scrolls internally), no broken images,
+  console SEVERE=0. Screenshots d1440_product_p303.png / m390_product_p303.png
+  reviewed — strip renders cleanly on-brand at both widths.
+- Regression: npm run build clean; tools/test_site_smoke.py 43 PASS (0 console
+  errors); tools/test_homepage_animations.py ALL PASS.
+
+*End of P3-03 entry. P3-05 (responsive + a11y sweep, 9 routes × 6 widths) next.*
+
+---
+
+## P3-05 — Responsive + accessibility sweep (9 routes × 6 widths, anon + authed)
+
+**Status: DONE — PASS. Date: 2026-12-01.**
+
+### Identify
+Phase 7 sweep of all 9 routes (index, marketplace, product?id=1, product?id=99999,
+login, signup, create-listing, messages, profile, requests) at 1440/1280/1024/768/390/360
+(true viewports via CDP `Emulation.setDeviceMetricsOverride`), anon and authed (demo bypass).
+Checker asserted: no horizontal overflow (`scrollWidth === clientWidth`), exactly one
+VISIBLE h1, skip link is the first focusable in DOM order + `#main` exists, all visible
+images have `alt`, all interactive elements have label-aware accessible names
+(`aria-label` / `aria-labelledby` / `label[for]` / wrapping `label` / text / placeholder),
+all non-inline interactive targets ≥ 44×44 (skip-link and radios/checkboxes inside a
+label exempt), WCAG contrast ≥ 4.5:1 (3:1 large) for text selectors on their effective
+background, guarded routes redirect anon → `login.html?redirect=`, console SEVERE = 0.
+
+### Root causes found (initial sweep, p305.py)
+1. `--color-text-secondary` #777180 failed AA on tinted surfaces (4.38 on
+   `--color-background`, 3.93 on lavender, 3.86 on #EAE7F0 badges);
+   `--color-text-muted` #A39EAD failed everywhere (2.4–2.6) across 42 usages / 8 files.
+2. Sub-44px touch targets: `.header__nav-link` 31px tall; `.btn` 39px, `.btn--sm` 28px;
+   `.header__search-input` 39px; `.form-input/.form-select/.filter-select` 39px;
+   `.product-card__favorite` 32px; `.hero-carousel__dot` 8×8 (24×8 active);
+   `.category-shortcuts__all` 21px; `.product-breadcrumb__link` 21px; native 18px
+   radios/checkboxes with small label rows; `.auth-card__back` 24px; `.form-input-toggle`
+   40×40; `.form-link` 21px.
+3. `product.html?id=99999` rendered the not-found state as `<h2>` → zero h1 on the page.
+4. `create-listing.html` had no h1 at all (only h2 section titles).
+5. SEVERE `TypeError: o.target.closest is not a function` — `delegate()` in
+   `js/utils/events.js:16` assumed `event.target` is an Element; a synthetic keydown
+   dispatched on `document`/`window` crashed it.
+
+### Smallest fixes applied
+- `css/variables.css`: `--color-text-secondary` and `--color-text-muted` → `#6B6675`
+  (5.54:1 on white, 5.15:1 on bg, 4.64:1 on lavender — AA-safe on every brand surface).
+  Palette tables in `AGENTS.md` and `.claude/rules/css.md` updated to match.
+- 44px minimum targets (tokens only, BEM preserved): `min-height: 44px` on `.btn`,
+  `.btn--sm`, `.form-input/.form-select/.form-textarea` (textarea keeps 100px),
+  `.filter-select`, `.header__search-input`, `.header__nav-link`,
+  `.product-breadcrumb__link`, `.category-shortcuts__all`, `.form-check` (components,
+  login, signup), `.radio-label`, `.auth-card__back`, `.form-link` (login + new base in
+  signup); `min-width: 44px` on nav-link / breadcrumb-link / form-link;
+  `.product-card__favorite` 32→44px height + 44px width; `.form-input-toggle` 40→44px;
+  `.hero-carousel__dot` restructured to a 44×44 transparent button with the visual pill on
+  `::after` (8px dot, 24px active, `transition: none` under prefers-reduced-motion).
+- `product.html:54`: not-found `<h2>` → `<h1>`.
+- `create-listing.html`: added `<h1 class="create-listing__title">Create a Listing</h1>`
+  + style in `css/create-listing.css`.
+- `js/utils/events.js:16`: `delegate()` now guards
+  `event.target instanceof Element ? event.target.closest(selector) : null`.
+
+### Verification (p305b.py, 32/32 PASS, logs p305b_run4.log / results.json)
+- 9 routes × 6 widths, anon + authed: clean on overflow / visible-h1 / skip-first /
+  img-alt / accessible names / 44px targets / contrast (inline-small-links = 0).
+- 4 guarded routes redirect anon → `login.html?redirect=<route>` (PASS).
+- `delegate()` survives synthetic keydown on document/window: SEVERE 0→0 (PASS).
+- Spot measurements: btn 148×44, nav 44×44, search 1392×44, breadcrumb 44×44,
+  dots 44×44 (active ::after 24px, inactive 8px), category-all 49×44, login inputs
+  334×44, checkbox row 44 tall, back 58×44, pw-toggle 44×44, radio-label 303×44,
+  filter-select 158×44, favorite 45×44.
+- `product.html?id=99999`: exactly one visible h1 "Product Not Found" (PASS).
+- focus-visible ring on primary button: `outline=2px solid` via CDP forced pseudo-state
+  (PASS). Modal: opens exactly once, `trapFocus` provably calls `focus()` on
+  `.modal__close` (CDP main-world instrumentation: focusCalls=['modal__close']),
+  JS-dispatched Escape closes it. `document.activeElement` staying BODY under headless
+  synthetic clicks is a harness artifact — native trusted-keyboard focus NOT TESTED
+  (headless Chrome 158 crashes on send_keys), verified via DOM/state instead.
+- Console SEVERE = 0 across the whole sweep (PASS).
+- Screenshots p305b_product_1440.png / p305b_product_360.png reviewed.
+
+### Regression
+- `npm run build` clean.
+- `tools/test_site_smoke.py`: 43 PASS, 0 FAIL, 0 console errors.
+- `tools/test_homepage_animations.py`: 21 PASS, 0 FAIL (incl. reduced-motion probes).
+- P3-02 re-run (p302.py): 10 PASS 0 FAIL — category photo chips unaffected.
+- P3-03 re-run (p303.py): 10 PASS 0 FAIL — recently-viewed strip unaffected.
+
+*End of P3-05 entry. P3-06 (final 14-journey regression at 6 widths + both suites + console SEVERE=0) next.*
+
+---
+
+## P3-06 — Final regression: 14 journeys, 9 routes × 6 widths, both suites, console gate
+
+**Status: DONE — PASS (with harness-artifact exceptions documented). Date: 2026-12-01.**
+
+### What was run (all against the post-P3-05 `npm run build` output)
+1. `tools/test_site_smoke.py` — **43 PASS, 0 FAIL, 0 console errors**. Covers auth
+   (signup/login/logout/redirects), marketplace filters + search empty state,
+   create-listing save → product page, favorites toggle, offer confirmation,
+   message composer + simulated reply, requests post + persist, per-page
+   no-horizontal-overflow at 1425px and 390px for all 9 pages.
+2. `tools/test_homepage_animations.py` — **21 PASS, 0 FAIL** (scroll progress,
+   reveals, reduced-motion probes, responsive layout).
+3. `p305b.py` — **32/32 PASS**: 9 routes × 6 widths (1440/1280/1024/768/390/360 via
+   CDP device-metrics override) × anon/authed; overflow, visible h1, skip-link
+   first focusable, img alt, accessible names, 44×44 targets, AA contrast; guarded
+   redirects; modal focus-trap + Escape; console SEVERE=0.
+4. `p302.py` (P3-02) **10/10**, `p303.py` (P3-03) **10/10** — re-run after P3-05 CSS
+   changes: category photo chips and recently-viewed strip unaffected.
+5. `audit.py`–`audit5.py` journey suites re-run (`audit2_p306.log` 52 PASS,
+   `audit3_p306.log` 29 PASS, `audit4_p306.log` 10 PASS, `audit5_p306.log` SEVERE=0,
+   `bjdyzpgwu.output` for audit.py). Every real defect found by the original audit
+   now PASSes: product overflow @1024/1280 (`scrollW===clientW`), modal double-open
+   (`open=1`), header search wired on product.html + profile.html, not-found block
+   and gallery placeholder no longer cover valid products (`topAtCenter=IMG`),
+   `?product=` deep link opens the thread, requests post/persist, logout modal +
+   session clear, favorites sync, `?redirect=` honored.
+
+### FAILs classified as harness artifacts (NOT app regressions) — verified against pre-change logs
+- Test-side `import('./js/data/products.js')` 404s against the dist-only static
+  server used by audit.py's `expected_ids()` helper (Vite emits hashed bundles;
+  `publicDir: false`). Identical in the pre-change `audit_run.log`. Equivalent
+  filter checks PASS in audit2 (`q=camera` → `['3']`, category/condition/sort
+  combos exact).
+- Trusted `send_keys` crashes headless Chrome 158 (`(No symbol) …`, phase errors
+  `801cf5a]`/`882c220]`) — byte-identical in pre-change logs. Affected flows were
+  re-verified via JS-dispatched events: smoke "valid offer completes with a
+  confirmation", "message composer sends and receives the simulated reply",
+  "logout clears the session…", audit3 "empty submit errors" (all required-field
+  messages), "valid submit redirects", "demo login honors ?redirect=". Marked
+  NOT TESTED natively (trusted keyboard), PASS via DOM/state.
+- audit5 skip-link focus-paint check FAILs identically pre-change because an
+  unfocused headless window does not paint `:focus` on programmatic focus.
+  CDP forced-`:focus` probe (`skiplink.py`): skip-link moves from top -749 → 16px,
+  `outline: 2px solid`, primary background; `document.activeElement` = skip-link.
+  **PASS.**
+
+### Console gate
+SEVERE = 0 across smoke, audit4/audit5 runs, and the p305b sweep (post-change).
+
+*End of P3-06 entry. All planned tasks complete; P3-04 remains deferred by design. P3-07 docs finalised below/throughout.*

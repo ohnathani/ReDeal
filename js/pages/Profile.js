@@ -26,7 +26,7 @@ let currentUser = user;
  * Initialize the profile page
  */
 async function init() {
-  console.log('Profile page initialized');
+  // Profile page initialized
 
   // Initialize header
   initHeader({});

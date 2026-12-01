@@ -131,10 +131,124 @@ function renderProducts() {
       },
       onFavorite: (id, isFavorite) => {
         // Favorites handled by ProductCard internally + localStorage
-        console.log(`Favorite toggled: ${id} = ${isFavorite}`);
       },
     });
     grid.appendChild(card.render());
+  });
+}
+
+/* ---------- Search suggestions & recent searches ---------- */
+
+const RECENT_SEARCHES_KEY = 'redeal_recent_searches';
+const MAX_SUGGESTIONS = 6;
+const MAX_RECENTS = 5;
+
+function getRecentSearches() {
+  try { return JSON.parse(localStorage.getItem(RECENT_SEARCHES_KEY)) || []; } catch { return []; }
+}
+
+function saveRecentSearch(q) {
+  if (!q) return;
+  const list = [q, ...getRecentSearches().filter((r) => r !== q)].slice(0, MAX_RECENTS);
+  try { localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(list)); } catch { /* storage full */ }
+}
+
+function hideSuggestions() {
+  const box = $('#search-suggestions');
+  const input = $('#search-input');
+  if (box) { box.hidden = true; box.replaceChildren(); }
+  if (input) input.setAttribute('aria-expanded', 'false');
+}
+
+function renderSuggestions(items, label) {
+  const box = $('#search-suggestions');
+  const input = $('#search-input');
+  if (!box || !input) return;
+  box.replaceChildren();
+  if (!items.length) { hideSuggestions(); return; }
+  if (label) box.appendChild(createElement('span', { class: 'search-suggestions__label' }, label));
+  items.forEach((item, i) => {
+    const btn = createElement('button', {
+      type: 'button',
+      class: 'search-suggestions__item',
+      role: 'option',
+      id: `suggestion-${i}`,
+      dataset: { value: item.value },
+    }, item.label, createElement('span', { class: 'search-suggestions__kind' }, item.kind));
+    btn.addEventListener('pointerdown', (e) => { e.preventDefault(); applySearch(item.value); });
+    box.appendChild(btn);
+  });
+  box.hidden = false;
+  input.setAttribute('aria-expanded', 'true');
+}
+
+function computeSuggestions(q) {
+  const query = q.trim().toLowerCase();
+  if (!query) return [];
+  const matches = [];
+  for (const p of getProducts()) {
+    if (matches.length >= MAX_SUGGESTIONS) break;
+    if (p.title.toLowerCase().includes(query)) matches.push({ value: p.title, label: p.title, kind: 'Listing' });
+  }
+  for (const c of categories) {
+    if (matches.length >= MAX_SUGGESTIONS) break;
+    if (c.id !== 'all' && c.name.toLowerCase().includes(query)) matches.push({ value: c.name, label: c.name, kind: 'Category' });
+  }
+  return matches;
+}
+
+function applySearch(q) {
+  const input = $('#search-input');
+  if (input) input.value = q;
+  state.query = q;
+  updateUrl();
+  renderProducts();
+  saveRecentSearch(q.trim());
+  hideSuggestions();
+}
+
+function setupSuggestions() {
+  const input = $('#search-input');
+  const box = $('#search-suggestions');
+  if (!input || !box) return;
+  let activeIndex = -1;
+
+  const showFor = (q) => {
+    if (!q.trim()) {
+      const recents = getRecentSearches();
+      renderSuggestions(recents.map((r) => ({ value: r, label: r, kind: 'Recent' })), recents.length ? 'Recent searches' : null);
+    } else {
+      renderSuggestions(computeSuggestions(q));
+    }
+  };
+
+  input.addEventListener('input', debounce((e) => showFor(e.target.value), 150));
+  input.addEventListener('focus', () => showFor(input.value));
+
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { hideSuggestions(); activeIndex = -1; return; }
+    const items = $$('.search-suggestions__item', box);
+    if (!items.length) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      activeIndex = e.key === 'ArrowDown'
+        ? (activeIndex + 1) % items.length
+        : (activeIndex - 1 + items.length) % items.length;
+      items.forEach((el, i) => {
+        el.classList.toggle('is-active', i === activeIndex);
+        if (i === activeIndex) el.setAttribute('aria-selected', 'true');
+        else el.removeAttribute('aria-selected');
+      });
+      input.setAttribute('aria-activedescendant', items[activeIndex]?.id || '');
+    } else if (e.key === 'Enter' && activeIndex >= 0) {
+      e.preventDefault();
+      applySearch(items[activeIndex].dataset.value);
+      activeIndex = -1;
+    }
+  });
+
+  document.addEventListener('pointerdown', (e) => {
+    if (!e.target.closest('.header__search')) { hideSuggestions(); activeIndex = -1; }
   });
 }
 
@@ -157,9 +271,7 @@ function setupSearch() {
   searchInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
       debouncedSearch.cancel?.(); // Clear pending debounce if available
-      state.query = e.target.value.trim();
-      updateUrl();
-      renderProducts();
+      applySearch(e.target.value.trim());
     }
   });
 }
@@ -220,7 +332,6 @@ function setupFilters() {
  * Initialize the marketplace page
  */
 function init() {
-  console.log('Marketplace page initialized');
 
   // Restore session and init header
   const user = restoreSession();
@@ -247,6 +358,7 @@ function init() {
   initFilters();
   readUrlParams();
   setupSearch();
+  setupSuggestions();
   setupFilters();
   renderProducts();
 }

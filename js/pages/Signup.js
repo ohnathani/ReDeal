@@ -6,6 +6,7 @@
 import { $, $$, createElement, escapeHtml } from '../utils/dom.js';
 import { onReady, delegate } from '../utils/events.js';
 import { registerUser, demoLogin, getRedirectUrl, clearRedirectUrl } from '../data/auth.js';
+import { redirectIfAuthenticated } from '../utils/auth-guard.js';
 import { alert } from '../components/Modal.js';
 
 let isSubmitting = false;
@@ -14,7 +15,10 @@ let isSubmitting = false;
  * Initialize the signup page
  */
 function init() {
-  console.log('Signup page initialized');
+  // Already authenticated? Bounce to the redirect target (or home)
+  const pendingRedirect = getRedirectUrl();
+  if (pendingRedirect) clearRedirectUrl();
+  redirectIfAuthenticated(pendingRedirect || 'index.html');
 
   setupValidation();
   setupSubmission();

@@ -21,8 +21,8 @@
   --color-background: #F7F6FA;
   --color-surface: #FFFFFF;
   --color-text: #191522;
-  --color-text-secondary: #777180;
-  --color-text-muted: #A39EAD;
+  --color-text-secondary: #6B6675;
+  --color-text-muted: #6B6675;
   --color-border: #EAE7F0;
   --color-border-strong: #D8D1E5;
 
@@ -130,6 +130,10 @@
   --container-xl: 1280px;
   --container-2xl: 1536px;
   --container-full: 100%;
+
+  /* === Layout Heights (measured; header is sticky, footer at page end) === */
+  --header-height: 80px;
+  --footer-height: 84px;
 
   /* === Focus Ring === */
   --focus-ring-width: 2px;

@@ -7,6 +7,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12-01 — Cohesion/reliability program (P0–P3, see `IMPLEMENTATION_PLAN.md` / `IMPLEMENTATION_LOG.md`)
+
+#### Added
+- **React/Vite homepage migration** — `index.html` → `src/main.jsx` → `src/HomePage.jsx`, multi-page Vite build (`vite.config.js`); scroll progress bar and motion-aware staggered reveals
+- **CSS-only microinteractions** (P3-01) — button press/hover, card hover, toast slide-in, focus rings; all animations disabled under `prefers-reduced-motion`
+- **Local real-photo library** (P3-02) — 6 category photos in `assets/images/categories/` wired into homepage category chips; per-image attribution in `IMAGE_SOURCES.md` (Unsplash License, no AI-generated images, no API keys, no hotlinking)
+- **Recently-viewed strip** (P3-03) — `js/data/recentlyViewed.js` ring buffer (max 8) + strip on product pages, survives reload
+- **Site-wide toast** (`js/utils/toast.js`, `role="status"`) replacing the product-page-only toast
+- **Local placeholder image** (`assets/images/placeholder.svg`) — zero external requests at runtime
+- **Selenium suites** — `tools/test_site_smoke.py` (43 checks), `tools/test_homepage_animations.py` (21 checks)
+- **Docs** — `IMPLEMENTATION_PLAN.md`, `IMPLEMENTATION_LOG.md`, `IMAGE_SOURCES.md`
+
+#### Changed
+- **Text tokens to AA-safe `#6B6675`** — `--color-text-secondary` / `--color-text-muted` now pass WCAG 2.1 AA (≥4.5:1) on white, background, lavender, and lavender-soft surfaces (P3-05)
+- **44×44px touch targets everywhere** (P3-05) — buttons, inputs, selects, nav links, search, breadcrumbs, favorite buttons, carousel dots (44px buttons with `::after` pill), checkbox/radio label rows, auth back link, password toggle, form links
+- Header search wired on `product.html` and `profile.html` (P1-02); `?redirect=` honored after login/signup with open-redirect protection (P1-03)
+
+#### Fixed
+- **Stored XSS** — `product.image` escaped in `src` attributes; image-URL validator hardened (P0-01)
+- `[hidden]` overridden by `display:flex` on product page (not-found block + gallery placeholder) (P0-02)
+- Horizontal overflow on `product.html` at 1024/1280 (P0-03)
+- **Modal double-open** on rapid clicks — single-open guard (P1-01)
+- `delegate()` crash on non-Element event targets (`js/utils/events.js`) (P3-05)
+- Missing h1 on `create-listing.html`; not-found state used h2 on `product.html` (P3-05)
+- Circular import `auth.js` ↔ `favorites.js`; undefined header/footer height tokens; console noise removed (P1-04/05/06)
+- Messages `?product=` deep link persists across refresh (P1-07)
+
+#### Security
+- XSS via crafted listing image URL can no longer execute script; malicious URLs render as broken images only (browser-verified 2026-12-01)
+- **Known prototype limitation (unchanged)**: plaintext passwords in `localStorage`, fake credentials only — not deployable auth
+
+#### Verified (2026-12-01 final regression, P3-06)
+- `tools/test_site_smoke.py` 43/43 PASS · `tools/test_homepage_animations.py` 21/21 PASS · 9 routes × 6 widths (1440–360) anon + authed: zero h-overflow, 44×44px targets, one visible h1, skip link first, AA contrast — 32/32 · journey suites audit2–5 green · console SEVERE = 0
+
+---
+
 ### Added
 - Initial documentation system (AGENTS.md, CLAUDE.md, README.md, ARCHITECTURE.md, TODO.md, CHANGELOG.md)
 - Claude Code rules (.claude/rules/html.md, .claude/rules/css.md, .claude/rules/javascript.md)

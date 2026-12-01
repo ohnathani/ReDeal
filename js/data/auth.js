@@ -3,12 +3,31 @@
  * Handles user registration, login, session persistence, and demo bypass
  */
 
-import { migrateLegacyFavorites } from '../utils/favorites.js';
-
 const USER_KEY = 'redeal_user';
 const SESSION_KEY = 'redeal_session';
 const USERS_KEY = 'redeal_users';
 const DEMO_EMAIL = 'demo@redeal.app';
+const LEGACY_FAVORITES_KEY = 'redeal_favorites';
+
+/**
+ * Migrate legacy (non-user-scoped) favorites to the user-scoped key.
+ * Lives here (not in utils/favorites.js) to keep the module graph one-directional:
+ * favorites.js imports auth.js, never the reverse.
+ * @param {string} userId - User ID
+ */
+function migrateLegacyFavorites(userId) {
+  try {
+    const userKey = `${LEGACY_FAVORITES_KEY}_${userId}`;
+    // Only migrate if user key doesn't exist yet
+    if (localStorage.getItem(userKey)) return;
+    const legacyData = localStorage.getItem(LEGACY_FAVORITES_KEY);
+    if (legacyData) {
+      localStorage.setItem(userKey, legacyData);
+    }
+  } catch (e) {
+    console.warn('Failed to migrate favorites:', e);
+  }
+}
 
 /**
  * Generate a unique ID with prefix
@@ -334,11 +353,29 @@ export function isDemoUser() {
 }
 
 /**
- * Get redirect URL from sessionStorage (set by auth guard)
+ * Sanitize a redirect target: only allow local .html pages.
+ * Blocks protocols (https:, javascript:), protocol-relative URLs, and backslashes.
+ * @param {string|null} url - Candidate redirect URL
+ * @returns {string|null} Safe local URL or null
+ */
+function sanitizeRedirectUrl(url) {
+  if (!url || typeof url !== 'string') return null;
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(url) || url.startsWith('//') || url.includes('\\')) return null;
+  const path = url.split('?')[0].split('#')[0];
+  if (!/^[A-Za-z0-9_\-./]*\.html$/.test(path)) return null;
+  return url;
+}
+
+/**
+ * Get redirect URL from sessionStorage (set by auth guard),
+ * falling back to a sanitized ?redirect= query param on the current page
  * @returns {string|null} Redirect URL or null
  */
 export function getRedirectUrl() {
-  return sessionStorage.getItem('redeal_redirect_after_login');
+  return (
+    sessionStorage.getItem('redeal_redirect_after_login') ||
+    sanitizeRedirectUrl(new URLSearchParams(window.location.search).get('redirect'))
+  );
 }
 
 /**

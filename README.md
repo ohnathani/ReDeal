@@ -5,10 +5,12 @@ A static frontend project for CMSC 3 coursework. The homepage is built with Reac
 ## Features
 
 - Semantic HTML5 structure
-- Mobile-first responsive design
-- Accessible (WCAG 2.1 AA)
+- Mobile-first responsive design (verified at 1440/1280/1024/768/390/360)
+- Accessible (WCAG 2.1 AA: 44×44px touch targets, skip links, one visible h1 per page, AA contrast)
 - React-powered homepage with shared local data and browser storage
 - Homepage scroll progress and motion-aware staggered reveals
+- Real local photo library (homepage category chips + product photos; sources in `IMAGE_SOURCES.md`, zero external image requests)
+- Recently-viewed strip on product pages
 - Existing static pages remain available during the incremental migration
 - Clean, maintainable code organization
 - **Electric Violet** design system (centralized in `css/variables.css`)
@@ -34,6 +36,8 @@ A static frontend project for CMSC 3 coursework. The homepage is built with Reac
 | Background | `--color-background` | `#F7F6FA` |
 | Surface | `--color-surface` | `#FFFFFF` |
 | Text | `--color-text` | `#191522` |
+| Secondary text | `--color-text-secondary` | `#6B6675` |
+| Muted text | `--color-text-muted` | `#6B6675` |
 | Border | `--color-border` | `#EAE7F0` |
 
 All design tokens are defined in `css/variables.css` — the single source of truth.
@@ -64,9 +68,9 @@ npm install
    ```
    The build includes all nine HTML page entries and copies static assets into `dist/`.
 
-### Homepage Browser Checks
+### Browser Checks
 
-Run `python .\tools\test_homepage_animations.py` to build the site and check homepage animations, scroll progress, reduced motion, and responsive layout in Chrome or Edge. The Python Selenium package and a supported browser must be installed.
+Run `python .\tools\test_site_smoke.py` for the multi-page smoke suite (auth, marketplace filters, listing creation, offers, messages, profile, requests, responsive overflow) and `python .\tools\test_homepage_animations.py` for homepage animations, scroll progress, reduced motion, and responsive layout. The Python Selenium package and a supported browser must be installed.
 
 ## Project Structure
 
@@ -82,16 +86,21 @@ ReDeal CMSC 3/
 ├── css/
 │   ├── main.css           # Primary stylesheet
 │   ├── components.css     # Reusable component styles
-│   └── variables.css      # CSS custom properties (design tokens)
+│   ├── variables.css      # CSS custom properties (design tokens)
+│   └── <page>.css         # Per-page styles (login, marketplace, product-detail, …)
 ├── js/
 │   ├── components/        # Shared components for pages not yet migrated
-│   ├── data/              # Product, category, authentication, and storage modules
+│   ├── data/              # Product, category, authentication, storage, favorites, requests, recently-viewed modules
 │   ├── pages/             # Vanilla JavaScript page controllers
-│   └── utils/             # Shared browser helpers
+│   └── utils/             # Shared browser helpers (dom, events, toast, favorites, auth-guard)
 ├── assets/
-│   ├── images/            # Image assets
+│   ├── images/
+│   │   ├── products/      # 15 local product photos (see IMAGE_SOURCES.md)
+│   │   ├── categories/    # 6 local category photos (see IMAGE_SOURCES.md)
+│   │   └── placeholder.svg
 │   ├── fonts/             # Local fonts (if any)
 │   └── icons/             # Icon files (SVG preferred)
+├── tools/                 # Selenium smoke + animation suites, favicon generator
 ├── .claude/
 │   ├── rules/             # Claude Code rules
 │   └── settings.json      # Claude Code settings
@@ -100,6 +109,9 @@ ReDeal CMSC 3/
 ├── ARCHITECTURE.md        # Architecture documentation
 ├── TODO.md                # Task tracking
 ├── CHANGELOG.md           # Version history
+├── IMAGE_SOURCES.md       # Attribution/license for every local photo
+├── IMPLEMENTATION_PLAN.md # Improvement task table (P0–P3)
+├── IMPLEMENTATION_LOG.md  # Dated, browser-verified implementation log
 └── .gitignore
 ```
 
