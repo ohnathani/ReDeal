@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="ReDeal settings — account, appearance, notifications, privacy, and general preferences">
+  <title>Settings — ReDeal</title>
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/settings.css">
+  <link rel="icon" type="image/svg+xml" href="assets/images/favicon.svg">
+  <link rel="apple-touch-icon" href="assets/images/apple-touch-icon.svg">
+  <link rel="manifest" href="assets/manifest.json">
+</head>
+<body class="settings-page">
+  <a href="#main" class="skip-link">Skip to main content</a>
+
+  <header class="header" role="banner">
+    <div class="header__topbar">
+      <nav class="header__nav" aria-label="Primary navigation">
+        <a href="index.html" class="header__nav-link">Home</a>
+        <a href="marketplace.html" class="header__nav-link">Marketplace</a>
+        <a href="requests.html" class="header__nav-link">Requests</a>
+        <a href="messages.html" class="header__nav-link">Messages</a>
+        <a href="profile.html" class="header__nav-link">Profile</a>
+      </nav>
+      <div class="header__auth"></div>
+    </div>
+    <div class="header__search" role="search">
+      <svg class="header__search-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="8"/>
+        <path d="M21 21l-4.35-4.35"/>
+      </svg>
+      <input type="search" class="header__search-input" id="header-search" placeholder="Search items, brands, or requests..." aria-label="Search items, brands, or requests">
+    </div>
+  </header>
+
+  <main id="main" class="main settings-main" role="main">
+    <!-- Authenticated content (rendered by JS) -->
+    <div id="settings-content" hidden>
+      <h1 class="settings-page__title">Settings</h1>
+
+      <!-- Account -->
+      <section class="settings-section" aria-labelledby="settings-account-heading">
+        <h2 id="settings-account-heading" class="settings-section__title">Account</h2>
+        <dl class="settings-rows">
+          <div class="settings-row">
+            <dt class="settings-row__label">Name</dt>
+            <dd class="settings-row__value" id="acc-name"></dd>
+          </div>
+          <div class="settings-row">
+            <dt class="settings-row__label">Username</dt>
+            <dd class="settings-row__value" id="acc-username"></dd>
+          </div>
+          <div class="settings-row">
+            <dt class="settings-row__label">Email</dt>
+            <dd class="settings-row__value" id="acc-email"></dd>
+          </div>
+          <div class="settings-row">
+            <dt class="settings-row__label">Member since</dt>
+            <dd class="settings-row__value"><time id="acc-created-at"></time></dd>
+          </div>
+        </dl>
+        <p class="settings-note">
+          Change password is <strong>unavailable in this prototype</strong> — accounts use plaintext
+          localStorage credentials (see <code>ARCHITECTURE.md</code>). Edit your name, username, and bio
+          from <a href="profile.html#edit-profile">Profile → Edit profile</a>.
+        </p>
+      </section>
+
+      <!-- Appearance -->
+      <section class="settings-section" aria-labelledby="settings-appearance-heading">
+        <h2 id="settings-appearance-heading" class="settings-section__title">Appearance</h2>
+        <div class="form-group">
+          <label for="settings-motion" class="form-label">Motion</label>
+          <select id="settings-motion" class="form-select" aria-describedby="settings-motion-helper">
+            <option value="full">Full motion</option>
+            <option value="reduced">Reduced motion</option>
+          </select>
+          <p class="settings-helper" id="settings-motion-helper">Reduced motion disables animations site-wide. Your system's "reduce motion" preference is always respected.</p>
+        </div>
+        <div class="settings-row">
+          <dt class="settings-row__label">Theme
+            <span class="badge badge--neutral">Planned</span>
+          </dt>
+          <dd class="settings-row__value">Light only</dd>
+        </div>
+        <p class="settings-note">The design system currently ships a single light theme. Dark mode is planned, not yet implemented.</p>
+      </section>
+
+      <!-- Notifications -->
+      <section class="settings-section" aria-labelledby="settings-notifications-heading">
+        <h2 id="settings-notifications-heading" class="settings-section__title">Notifications</h2>
+        <label class="form-check" for="notif-toasts">
+          <input type="checkbox" id="notif-toasts" class="form-check-input">
+          <span class="form-check-label">Notification toasts
+            <span class="settings-helper">Pop-up confirmations for actions like adding to cart or saving changes.</span>
+          </span>
+        </label>
+        <label class="form-check" for="notif-messages">
+          <input type="checkbox" id="notif-messages" class="form-check-input">
+          <span class="form-check-label">New message notifications
+            <span class="settings-helper">Show a toast when a reply arrives in Messages.</span>
+          </span>
+        </label>
+        <div class="form-check" aria-disabled="true">
+          <input type="checkbox" id="notif-listings" class="form-check-input" disabled aria-disabled="true">
+          <span class="form-check-label">Listing activity
+            <span class="badge badge--neutral">Planned</span>
+            <span class="settings-helper">Alerts about your listings require a backend and are not implemented.</span>
+          </span>
+        </div>
+        <div class="form-check" aria-disabled="true">
+          <input type="checkbox" id="notif-saved" class="form-check-input" disabled aria-disabled="true">
+          <span class="form-check-label">Saved-item alerts
+            <span class="badge badge--neutral">Planned</span>
+            <span class="settings-helper">Price/availability alerts for favorites are not implemented yet.</span>
+          </span>
+        </div>
+      </section>
+
+      <!-- Privacy & Safety -->
+      <section class="settings-section" aria-labelledby="settings-privacy-heading">
+        <h2 id="settings-privacy-heading" class="settings-section__title">Privacy &amp; Safety</h2>
+        <p class="settings-note">
+          Prototype limitations: your account, cart, favorites, and messages live only in this browser's
+          localStorage, and passwords are stored in plaintext. Nothing is sent to a server. Blocking and
+          reporting are <strong>unavailable in this prototype</strong> — reports are not submitted or reviewed
+          (deferred, see <code>IMPLEMENTATION_PLAN.md</code> P3-04).
+        </p>
+        <div class="settings-row">
+          <dt class="settings-row__label">Block / report users
+            <span class="badge badge--neutral">Unavailable</span>
+          </dt>
+          <dd class="settings-row__value">—</dd>
+        </div>
+      </section>
+
+      <!-- General -->
+      <section class="settings-section" aria-labelledby="settings-general-heading">
+        <h2 id="settings-general-heading" class="settings-section__title">General</h2>
+        <div class="settings-actions">
+          <button type="button" class="btn btn--secondary btn--sm" id="about-btn">About ReDeal</button>
+          <button type="button" class="btn btn--secondary btn--sm" id="help-btn">Help &amp; Support</button>
+          <button type="button" class="btn btn--secondary btn--sm" id="terms-btn">Terms &amp; Privacy</button>
+          <button type="button" class="btn btn--secondary btn--sm" id="reset-settings-btn">Reset settings to defaults</button>
+          <button type="button" class="btn btn--secondary btn--sm" id="logout-btn">
+            <svg class="btn__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+              <path d="M16 17l5-5-5-5"/>
+              <path d="M21 12H9"/>
+            </svg>
+            Log Out
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <!-- Unauthenticated state (e.g. logged out while on this page) -->
+    <div id="settings-unauthenticated" class="settings-unauthenticated" hidden>
+      <div class="settings-unauthenticated__card">
+        <div class="empty-state">
+          <svg class="empty-state__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+          <h2 class="empty-state__title">Please log in</h2>
+          <p class="empty-state__description">You need to be logged in to view your settings.</p>
+          <div class="settings-unauthenticated__actions">
+            <a href="login.html?redirect=settings.html" class="btn btn--primary">Log In</a>
+            <a href="signup.html" class="btn btn--secondary">Sign Up</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer" role="contentinfo">
+    <nav class="bottom-nav" aria-label="Primary navigation">
+      <a href="index.html" class="bottom-nav__item">
+        <svg class="bottom-nav__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+          <path d="M9 22V12h6v10"/>
+        </svg>
+        <span>Home</span>
+      </a>
+      <a href="marketplace.html" class="bottom-nav__item">
+        <svg class="bottom-nav__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="9" cy="21" r="1"/>
+          <circle cx="20" cy="21" r="1"/>
+          <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+        </svg>
+        <span>Marketplace</span>
+      </a>
+      <a href="requests.html" class="bottom-nav__item">
+        <svg class="bottom-nav__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <path d="M14 2v6h6"/>
+          <path d="M16 13H8"/>
+          <path d="M16 17H8"/>
+          <path d="M10 9H8"/>
+        </svg>
+        <span>Requests</span>
+      </a>
+      <a href="messages.html" class="bottom-nav__item">
+        <svg class="bottom-nav__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+        </svg>
+        <span>Messages</span>
+      </a>
+      <a href="profile.html" class="bottom-nav__item">
+        <svg class="bottom-nav__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+          <circle cx="12" cy="7" r="4"/>
+        </svg>
+        <span>Profile</span>
+      </a>
+    </nav>
+    <p class="footer__copyright">&copy; 2026 ReDeal. All rights reserved.</p>
+  </footer>
+
+  <script type="module" src="js/pages/Settings.js"></script>
+</body>
+</html>

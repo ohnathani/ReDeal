@@ -10,6 +10,7 @@ import { getProduct } from '../data/products.js';
 import { getRecentlyViewed, addRecentlyViewed, MAX_RECENTLY_VIEWED } from '../data/recentlyViewed.js';
 import { getCategoryName, getConditionName } from '../data/categories.js';
 import { isFavorite as isFavoriteUtil, toggleFavorite } from '../utils/favorites.js';
+import { isInCart, addToCart } from '../data/cart.js';
 import { Modal, alert } from '../components/Modal.js';
 
 let currentProduct = null;
@@ -261,6 +262,12 @@ function renderProduct(product) {
       <!-- Actions (inside .product-info) -->
       <div class="product-actions" role="group" aria-label="Product actions">
         <div class="product-actions__primary">
+          <button class="btn btn--secondary btn--lg btn--block" data-action="add-to-cart" aria-pressed="${isInCart(String(product.id))}">
+            <svg class="btn__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+            </svg>
+            <span class="btn__label">${isInCart(String(product.id)) ? 'In Cart ✓' : 'Add to Cart'}</span>
+          </button>
           <button class="btn btn--primary btn--lg btn--block" data-action="make-offer">
             <svg class="btn__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
@@ -297,6 +304,12 @@ function renderProduct(product) {
           <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
         </svg>
         <span>Message</span>
+      </button>
+      <button class="action-bar__item btn btn--secondary btn--block" data-action="add-to-cart" aria-pressed="${isInCart(String(product.id))}">
+        <svg class="btn__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+        </svg>
+        <span class="btn__label">${isInCart(String(product.id)) ? 'In Cart' : 'Cart'}</span>
       </button>
       <button class="action-bar__item btn btn--primary btn--block" data-action="make-offer">Make Offer</button>
     </div>
@@ -392,6 +405,13 @@ function showNotFound() {
 function setupEventListeners() {
   // Listen for favorites changes from other pages
   window.addEventListener('favorites:changed', handleFavoritesChanged);
+
+  // Keep Add-to-Cart buttons in sync (same tab or another tab)
+  window.addEventListener('cart:changed', updateAddToCartButtons);
+  updateAddToCartButtons();
+
+  // Add to Cart
+  delegate(document, '[data-action="add-to-cart"]', 'click', handleAddToCart);
 
   // Share button
   delegate(document, '.product-detail-header__share', 'click', handleShare);
@@ -489,6 +509,30 @@ function handleFavoritesChanged(event) {
 /**
  * Handle favorite toggle
  */
+/**
+ * Handle Add to Cart. Duplicate adds are rejected by the cart module
+ * (unique second-hand listings); the button flips to an "In Cart" state.
+ */
+function handleAddToCart() {
+  if (!currentProduct) return;
+  const result = addToCart(String(currentProduct.id));
+  if (result.added) {
+    showToast(`${currentProduct.title} added to cart`);
+  }
+  updateAddToCartButtons();
+}
+
+/** Reflect the cart state on every Add-to-Cart button on the page */
+function updateAddToCartButtons() {
+  const inCart = currentProduct ? isInCart(String(currentProduct.id)) : false;
+  document.querySelectorAll('[data-action="add-to-cart"]').forEach((btn) => {
+    btn.classList.toggle('is-in-cart', inCart);
+    btn.setAttribute('aria-pressed', String(inCart));
+    const label = btn.querySelector('.btn__label');
+    if (label) label.textContent = inCart ? 'In Cart ✓' : (btn.closest('.action-bar') ? 'Cart' : 'Add to Cart');
+  });
+}
+
 function handleFavoriteToggle(event, button) {
   if (!currentProduct) return;
 

@@ -247,6 +247,7 @@
   display: flex;
   gap: var(--space-sm);
   overflow-x: auto;
+  padding-top: var(--space-sm);
   padding-bottom: var(--space-xs);
   -webkit-overflow-scrolling: touch;
   scroll-snap-type: x mandatory;
@@ -449,6 +450,7 @@
 @media (min-width: 768px) {
   .product-actions {
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: stretch;
   }
   .product-actions__primary {
@@ -657,6 +659,7 @@
   display: flex;
   gap: var(--space-md);
   overflow-x: auto;
+  padding-top: var(--space-sm);
   padding-bottom: var(--space-xs);
   scrollbar-width: thin;
   scroll-snap-type: x proximity;

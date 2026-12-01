@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Your ReDeal profile — Manage listings, favorites, and settings">
+  <meta name="description" content="Your ReDeal profile — listings, favorites, and account. Manage preferences on the Settings page">
   <title>Profile — ReDeal</title>
   <link rel="stylesheet" href="css/variables.css">
   <link rel="stylesheet" href="css/main.css">
@@ -56,7 +56,7 @@
           <div id="profile-badges" class="profile-header__badges" aria-label="Account type"></div>
         </div>
         <div class="profile-header__actions">
-          <a href="#settings" class="btn btn--secondary">Edit Profile</a>
+          <a href="#edit-profile" class="btn btn--secondary">Edit Profile</a>
           <a href="create-listing.html" class="btn btn--primary">Create Listing</a>
         </div>
       </section>
@@ -64,7 +64,8 @@
       <nav class="profile-shortcuts" aria-label="Profile sections">
         <a href="#my-listings-section">My Listings</a>
         <a href="#favorites-section">Favorites</a>
-        <a href="#settings">Settings</a>
+        <a href="#edit-profile">Edit Profile</a>
+        <a href="settings.html">Settings</a>
       </nav>
 
       <!-- Stats -->
@@ -129,10 +130,10 @@
           </div>
         </section>
 
-        <!-- Settings -->
-        <section class="profile-section" id="settings" aria-labelledby="settings-heading">
+        <!-- Edit Profile -->
+        <section class="profile-section" id="edit-profile" aria-labelledby="edit-profile-heading">
           <header class="profile-section__header">
-            <h2 id="settings-heading" class="profile-section__title">Settings</h2>
+            <h2 id="edit-profile-heading" class="profile-section__title">Edit Profile</h2>
           </header>
           <div class="profile-section__content">
             <div class="profile-settings" id="settings-form">
@@ -159,7 +160,18 @@
                 <span class="profile-settings__message profile-settings__message--success" id="settings-profile-success" role="status" hidden></span>
                 <button type="button" class="btn btn--primary profile-settings__save-btn" id="save-profile-btn" disabled aria-disabled="true">Save Changes</button>
               </section>
+            </div>
+          </div>
+        </section>
 
+        <!-- Account -->
+        <section class="profile-section" aria-labelledby="profile-account-heading">
+          <header class="profile-section__header">
+            <h2 id="profile-account-heading" class="profile-section__title">Account</h2>
+            <a href="settings.html" class="btn btn--secondary btn--sm">Open Settings</a>
+          </header>
+          <div class="profile-section__content">
+            <div class="profile-settings">
               <section class="profile-settings__section" aria-labelledby="email-heading">
                 <div>
                   <h3 id="email-heading" class="profile-settings__label">Email</h3>

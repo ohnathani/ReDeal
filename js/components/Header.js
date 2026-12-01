@@ -6,6 +6,8 @@
 import { $, $$, createElement, escapeHtml, empty } from '../utils/dom.js';
 import { onReady } from '../utils/events.js';
 import { getCurrentUser, restoreSession, logout, isDemoUser } from '../data/auth.js';
+import { mountCartBadges } from '../data/cart.js';
+import { applySettings } from '../data/settings.js';
 import { initUserMenu } from './UserMenu.js';
 
 let headerElement = null;
@@ -34,6 +36,10 @@ export function initHeader({ container } = {}) {
   // Restore session on init
   const user = restoreSession();
   renderAuthSection(user);
+
+  // Apply persisted settings (motion preference) and mount the cart nav badge
+  applySettings();
+  mountCartBadges();
 
   // Wire the header search box on pages that don't handle it themselves
   // (marketplace/messages/requests use their own ids and handlers)

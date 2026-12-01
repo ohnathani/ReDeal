@@ -1,6 +1,7 @@
 /**
  * ReDeal — Profile Page Logic
- * Renders user profile, listings, favorites, and settings
+ * Renders user profile, listings, favorites, and the edit-profile form.
+ * Preferences live on the dedicated Settings page (settings.html).
  */
 
 import { $, createElement } from '../utils/dom.js';
@@ -279,8 +280,8 @@ function initProfileForm() {
     saveProfileBtn.addEventListener('click', handleSaveProfile);
   }
 
-  if (window.location.hash === '#settings') {
-    requestAnimationFrame(() => $('#settings')?.scrollIntoView({ block: 'start' }));
+  if (window.location.hash === '#edit-profile') {
+    requestAnimationFrame(() => $('#edit-profile')?.scrollIntoView({ block: 'start' }));
   }
 }
 
