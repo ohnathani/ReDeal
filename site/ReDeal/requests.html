@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="ReDeal Requests — Tell students what you're looking for">
+  <title>Requests — ReDeal</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon-BnkydH6X.svg">
+  <link rel="apple-touch-icon" href="./assets/apple-touch-icon-7RaGaYts.svg">
+  <link rel="manifest" href="./assets/manifest-f30qAEz2.json">
+  <script type="module" crossorigin src="./assets/requests-CFXGytoT.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/auth-DxzlF7J9.js">
+  <link rel="modulepreload" crossorigin href="./assets/dom-B3dHdyr0.js">
+  <link rel="modulepreload" crossorigin href="./assets/Header-lOQpAMLH.js">
+  <link rel="modulepreload" crossorigin href="./assets/auth-guard-YSHiWkJt.js">
+  <link rel="modulepreload" crossorigin href="./assets/requests-C56FBaQN.js">
+  <link rel="stylesheet" crossorigin href="./assets/auth-CgjaoAbV.css">
+  <link rel="stylesheet" crossorigin href="./assets/requests-PXcAQ5EV.css">
+</head>
+<body>
+  <a href="#main" class="skip-link">Skip to main content</a>
+
+  <header class="header" role="banner">
+    <div class="header__topbar">
+      <nav class="header__nav" aria-label="Primary navigation">
+        <a href="index.html" class="header__nav-link">Home</a>
+        <a href="marketplace.html" class="header__nav-link">Marketplace</a>
+        <a href="requests.html" class="header__nav-link" aria-current="page">Requests</a>
+        <a href="messages.html" class="header__nav-link">Messages</a>
+        <a href="profile.html" class="header__nav-link">Profile</a>
+      </nav>
+      <div class="header__auth"></div>
+    </div>
+    <div class="header__search" role="search">
+      <svg class="header__search-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="8"/>
+        <path d="M21 21l-4.35-4.35"/>
+      </svg>
+      <input type="search" id="request-search" class="header__search-input" placeholder="Search requests..." aria-label="Search requests">
+    </div>
+  </header>
+
+  <main id="main" class="main requests-main" role="main">
+    <!-- Hero -->
+    <section class="page-hero" aria-labelledby="requests-hero-title">
+      <div class="page-hero__text">
+        <h1 id="requests-hero-title" class="page-hero__title">Can't find it? Request it.</h1>
+        <p class="page-hero__subtitle">Tell students what you're looking for and let sellers come to you.</p>
+      </div>
+      <button type="button" class="page-hero__btn" id="toggle-form-btn" aria-expanded="false" aria-controls="request-form-section">Post a request</button>
+    </section>
+    <p class="requests-status" id="request-status" role="status"></p>
+
+    <!-- Post a Request -->
+    <section class="requests-form-section" id="request-form-section" aria-labelledby="post-request-title" hidden>
+      <h2 id="post-request-title" class="requests-form__title">Post a request</h2>
+      <form id="request-form" class="requests-form" novalidate>
+        <div class="form-group">
+          <label for="request-title" class="form-label">What are you looking for? <span class="required" aria-hidden="true">*</span></label>
+          <input type="text" id="request-title" name="title" class="form-input" placeholder="e.g., Calculus textbook" required maxlength="80" autocomplete="off" aria-describedby="request-title-error request-title-hint">
+          <div id="request-title-error" class="form-error" role="alert" aria-live="polite" hidden></div>
+          <span id="request-title-hint" class="form-hint">5-80 characters</span>
+        </div>
+
+        <div class="requests-form__row">
+          <div class="form-group">
+            <label for="request-category" class="form-label">Category <span class="required" aria-hidden="true">*</span></label>
+            <select id="request-category" name="category" class="form-input form-select" required aria-describedby="request-category-error">
+              <option value="">Select category</option>
+            </select>
+            <div id="request-category-error" class="form-error" role="alert" aria-live="polite" hidden></div>
+          </div>
+          <div class="form-group">
+            <label for="request-budget" class="form-label">Budget (₱) <span class="required" aria-hidden="true">*</span></label>
+            <input type="number" id="request-budget" name="budget" class="form-input" placeholder="e.g., 500" required min="1" step="1" autocomplete="off" aria-describedby="request-budget-error">
+            <div id="request-budget-error" class="form-error" role="alert" aria-live="polite" hidden></div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="request-description" class="form-label">Details <span class="required" aria-hidden="true">*</span></label>
+          <textarea id="request-description" name="description" class="form-textarea" rows="3" placeholder="Brand, size, condition, preferred meetup spot..." required maxlength="500" aria-describedby="request-description-error request-description-hint"></textarea>
+          <div id="request-description-error" class="form-error" role="alert" aria-live="polite" hidden></div>
+          <span id="request-description-hint" class="form-hint">10-500 characters</span>
+        </div>
+
+        <div class="requests-form__actions">
+          <button type="submit" class="btn btn--primary btn--lg" id="request-submit" disabled aria-disabled="true">Post Request</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Open Requests -->
+    <section class="marketplace-grid-section" aria-labelledby="requests-title">
+      <div class="requests-list__header">
+        <h2 id="requests-title" class="requests-list__title">Open requests</h2>
+        <span class="requests-list__count" id="requests-count" aria-live="polite"></span>
+      </div>
+      <div class="requests-chips" id="request-chips" role="group" aria-label="Filter by category"></div>
+      <div class="requests-grid" id="requests-list"></div>
+      <div class="empty-state" id="requests-empty" hidden>
+        <svg class="empty-state__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <path d="M14 2v6h6"/>
+          <path d="M16 13H8"/>
+          <path d="M16 17H8"/>
+          <path d="M10 9H8"/>
+        </svg>
+        <h3 class="empty-state__title" id="requests-empty-title">No requests yet</h3>
+        <p class="empty-state__description" id="requests-empty-message">Post what you're looking for and sellers can reach out.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer" role="contentinfo">
+    <nav class="bottom-nav" aria-label="Primary navigation">
+      <a href="index.html" class="bottom-nav__item">
+        <svg class="bottom-nav__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+          <path d="M9 22V12h6v10"/>
+        </svg>
+        <span>Home</span>
+      </a>
+      <a href="marketplace.html" class="bottom-nav__item">
+        <svg class="bottom-nav__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="9" cy="21" r="1"/>
+          <circle cx="20" cy="21" r="1"/>
+          <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+        </svg>
+        <span>Marketplace</span>
+      </a>
+      <a href="requests.html" class="bottom-nav__item bottom-nav__item--active" aria-current="page">
+        <svg class="bottom-nav__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <path d="M14 2v6h6"/>
+          <path d="M16 13H8"/>
+          <path d="M16 17H8"/>
+          <path d="M10 9H8"/>
+        </svg>
+        <span>Requests</span>
+      </a>
+      <a href="messages.html" class="bottom-nav__item">
+        <svg class="bottom-nav__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+        </svg>
+        <span>Messages</span>
+      </a>
+      <a href="profile.html" class="bottom-nav__item">
+        <svg class="bottom-nav__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+          <circle cx="12" cy="7" r="4"/>
+        </svg>
+        <span>Profile</span>
+      </a>
+    </nav>
+    <p class="footer__copyright">&copy; 2026 ReDeal. All rights reserved.</p>
+  </footer>
+
+</body>
+</html>

@@ -1,0 +1,1 @@
+import{r as t,s as o}from"./auth-DxzlF7J9.js";function c({redirectTo:e}){const r=t();if(!r){const n=e||window.location.pathname+window.location.search;return o(n),window.location.href=`login.html?redirect=${encodeURIComponent(n)}`,null}return r}function s(e="index.html"){t()&&(window.location.href=e)}export{s as a,c as r};

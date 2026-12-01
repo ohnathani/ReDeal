@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="ReDeal Marketplace — Browse second-hand items from trusted sellers">
+  <title>Marketplace — ReDeal</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon-BnkydH6X.svg">
+  <link rel="apple-touch-icon" href="./assets/apple-touch-icon-7RaGaYts.svg">
+  <link rel="manifest" href="./assets/manifest-f30qAEz2.json">
+  <script type="module" crossorigin src="./assets/marketplace-BnBKk2IU.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/auth-DxzlF7J9.js">
+  <link rel="modulepreload" crossorigin href="./assets/dom-B3dHdyr0.js">
+  <link rel="modulepreload" crossorigin href="./assets/products-DopQQpEM.js">
+  <link rel="modulepreload" crossorigin href="./assets/categories-DP6ENP1_.js">
+  <link rel="modulepreload" crossorigin href="./assets/favorites-VatU-Z0b.js">
+  <link rel="modulepreload" crossorigin href="./assets/Card-DDEV-R71.js">
+  <link rel="modulepreload" crossorigin href="./assets/Header-lOQpAMLH.js">
+  <link rel="stylesheet" crossorigin href="./assets/auth-CgjaoAbV.css">
+</head>
+<body>
+  <a href="#main" class="skip-link">Skip to main content</a>
+
+  <header class="header" role="banner">
+    <div class="header__topbar">
+      <nav class="header__nav" aria-label="Primary navigation">
+        <a href="index.html" class="header__nav-link">Home</a>
+        <a href="marketplace.html" class="header__nav-link" aria-current="page">Marketplace</a>
+        <a href="requests.html" class="header__nav-link">Requests</a>
+        <a href="messages.html" class="header__nav-link">Messages</a>
+        <a href="profile.html" class="header__nav-link">Profile</a>
+      </nav>
+      <div class="header__auth"></div>
+    </div>
+    <div class="header__search" role="search">
+      <svg class="header__search-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="8"/>
+        <path d="M21 21l-4.35-4.35"/>
+      </svg>
+      <input type="search" class="header__search-input" id="search-input" placeholder="Search items, brands, or requests..." aria-label="Search items, brands, or requests" role="combobox" aria-expanded="false" aria-controls="search-suggestions" aria-autocomplete="list" autocomplete="off">
+      <div class="search-suggestions" id="search-suggestions" role="listbox" aria-label="Search suggestions" hidden></div>
+    </div>
+  </header>
+
+  <main id="main" class="main" role="main">
+    <div class="marketplace-header">
+      <h1 class="marketplace-title">Marketplace</h1>
+      <p class="marketplace-subtitle">Find great deals from trusted sellers</p>
+    </div>
+
+    <div class="marketplace-toolbar" role="search" aria-label="Marketplace filters">
+      <div class="filter-chips" id="filter-chips">
+        <div class="filter-group">
+          <label for="category-filter" class="visually-hidden">Category</label>
+          <select id="category-filter" class="filter-select" aria-label="Filter by category">
+            <option value="all">All Categories</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label for="condition-filter" class="visually-hidden">Condition</label>
+          <select id="condition-filter" class="filter-select" aria-label="Filter by condition">
+            <option value="all">All Conditions</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label for="sort-filter" class="visually-hidden">Sort by</label>
+          <select id="sort-filter" class="filter-select" aria-label="Sort results">
+            <option value="newest">Newest First</option>
+            <option value="oldest">Oldest First</option>
+            <option value="price-low">Price: Low to High</option>
+            <option value="price-high">Price: High to Low</option>
+          </select>
+        </div>
+      </div>
+      <div class="results-count" id="results-count" aria-live="polite"></div>
+    </div>
+
+    <section class="marketplace-grid-section" aria-labelledby="listings-title">
+      <h2 id="listings-title" class="visually-hidden">Product Listings</h2>
+      <div class="grid grid--2 grid--md-3" id="listings-grid" role="list">
+        <!-- Product cards rendered by JS -->
+      </div>
+      <div class="empty-state" id="empty-state" hidden>
+        <svg class="empty-state__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <circle cx="11" cy="11" r="8"/>
+          <path d="M21 21l-4.35-4.35"/>
+        </svg>
+        <h3 class="empty-state__title">No listings found</h3>
+        <p class="empty-state__message" id="empty-message">Try adjusting your search or filters</p>
+        <button class="btn btn--secondary" id="clear-filters-btn">Clear all filters</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer" role="contentinfo">
+    <nav class="bottom-nav" aria-label="Primary navigation">
+      <a href="index.html" class="bottom-nav__item">
+        <svg class="bottom-nav__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+          <path d="M9 22V12h6v10"/>
+        </svg>
+        <span>Home</span>
+      </a>
+      <a href="marketplace.html" class="bottom-nav__item bottom-nav__item--active" aria-current="page">
+        <svg class="bottom-nav__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="9" cy="21" r="1"/>
+          <circle cx="20" cy="21" r="1"/>
+          <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+        </svg>
+        <span>Marketplace</span>
+      </a>
+      <a href="requests.html" class="bottom-nav__item">
+        <svg class="bottom-nav__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <path d="M14 2v6h6"/>
+          <path d="M16 13H8"/>
+          <path d="M16 17H8"/>
+          <path d="M10 9H8"/>
+        </svg>
+        <span>Requests</span>
+      </a>
+      <a href="messages.html" class="bottom-nav__item">
+        <svg class="bottom-nav__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+        </svg>
+        <span>Messages</span>
+      </a>
+      <a href="profile.html" class="bottom-nav__item">
+        <svg class="bottom-nav__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+          <circle cx="12" cy="7" r="4"/>
+        </svg>
+        <span>Profile</span>
+      </a>
+    </nav>
+    <p class="footer__copyright">&copy; 2026 ReDeal. All rights reserved.</p>
+  </footer>
+
+
+  <!-- Mobile FAB for Create Listing -->
+  <a href="create-listing.html" class="fab" aria-label="Create new listing">
+    <svg class="fab__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+      <path d="M12 5v14M5 12h14"/>
+    </svg>
+  </a>
+</body>
+</html>
