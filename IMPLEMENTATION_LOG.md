@@ -1674,3 +1674,26 @@ P4-01…P4-08 all **Done** in `IMPLEMENTATION_PLAN.md` (evidence above). P5
 (floating chat windows spec) remains queued/Planned. Nothing from Phase 11 is
 committed yet (user has not asked for a commit).
 
+---
+
+## 2026-12-02 — Merge origin/main into feature/homepage-dynamic-scroll (12b0c6e)
+
+User asked to take in main's latest while keeping our fixes. Merged `origin/main`
+(commits `f528a23`, `604e089`: product data/title updates, new
+`js/utils/time.js`, `base: './'` in `vite.config.js`, plus a `site/ReDeal/`
+build-output directory). Conflicts in `js/components/Card.js` and
+`js/components/UserMenu.js` were resolved **in favor of this branch**, keeping:
+the `escapeHtml` XSS fix (main's Card.js had removed it), the `data-cart-btn`
+Add-to-Cart wiring, and the Cart → `cart.html` / Settings → `settings.html`
+menu items. `vite.config.js` auto-merged: `base: './'` from main + our
+`settings`/`cart` build inputs. `products.js` / `time.js` taken from main
+(no overlap with our changes).
+
+Verified on the merged tree (2026-12-02, builds from `/C/...` cwd): `npm run
+build` OK; `tools/test_site_smoke.py` **48/48**, `tools/test_phase11.py`
+**51/51**, `tools/test_homepage_animations.py` **21/21**,
+`tools/test_scroller_clip.py` **35/35** — all PASS, zero console errors.
+Phase 11 + fixes committed as `7c76d40` and pushed; merge committed as
+`12b0c6e` and pushed to `origin/feature/homepage-dynamic-scroll`. No coauthor
+trailer per user instruction.
+
