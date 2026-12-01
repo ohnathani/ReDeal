@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Your ReDeal profile — Manage listings, favorites, and settings">
+  <title>Profile — ReDeal</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon-BnkydH6X.svg">
+  <link rel="apple-touch-icon" href="./assets/apple-touch-icon-7RaGaYts.svg">
+  <link rel="manifest" href="./assets/manifest-f30qAEz2.json">
+  <script type="module" crossorigin src="./assets/profile-C2B4gxbw.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/auth-DxzlF7J9.js">
+  <link rel="modulepreload" crossorigin href="./assets/dom-B3dHdyr0.js">
+  <link rel="modulepreload" crossorigin href="./assets/auth-guard-YSHiWkJt.js">
+  <link rel="modulepreload" crossorigin href="./assets/products-DopQQpEM.js">
+  <link rel="modulepreload" crossorigin href="./assets/favorites-VatU-Z0b.js">
+  <link rel="modulepreload" crossorigin href="./assets/categories-DP6ENP1_.js">
+  <link rel="modulepreload" crossorigin href="./assets/Card-DDEV-R71.js">
+  <link rel="modulepreload" crossorigin href="./assets/Modal-DYTCxIND.js">
+  <link rel="modulepreload" crossorigin href="./assets/Header-lOQpAMLH.js">
+  <link rel="stylesheet" crossorigin href="./assets/auth-CgjaoAbV.css">
+  <link rel="stylesheet" crossorigin href="./assets/profile-jm_gWvtT.css">
+</head>
+<body class="profile-page">
+  <a href="#main" class="skip-link">Skip to main content</a>
+
+  <header class="header" role="banner">
+    <div class="header__topbar">
+      <nav class="header__nav" aria-label="Primary navigation">
+        <a href="index.html" class="header__nav-link">Home</a>
+        <a href="marketplace.html" class="header__nav-link">Marketplace</a>
+        <a href="requests.html" class="header__nav-link">Requests</a>
+        <a href="messages.html" class="header__nav-link">Messages</a>
+        <a href="profile.html" class="header__nav-link" aria-current="page">Profile</a>
+      </nav>
+      <div class="header__auth"></div>
+    </div>
+    <div class="header__search" role="search">
+      <svg class="header__search-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="8"/>
+        <path d="M21 21l-4.35-4.35"/>
+      </svg>
+      <input type="search" class="header__search-input" id="header-search" placeholder="Search items, brands, or requests..." aria-label="Search items, brands, or requests">
+    </div>
+  </header>
+
+  <main id="main" class="main profile-main" role="main">
+    <!-- Authenticated content (rendered by JS) -->
+    <div id="profile-content" hidden>
+      <!-- Profile Header -->
+      <section class="profile-header" aria-labelledby="profile-name">
+        <div class="profile-header__avatar">
+          <div class="avatar avatar--xl" id="profile-avatar" aria-hidden="true"></div>
+        </div>
+        <div class="profile-header__info">
+          <p class="profile-header__eyebrow">Your account</p>
+          <h1 id="profile-name" class="profile-header__name"></h1>
+          <p id="profile-username" class="profile-header__username"></p>
+          <p id="profile-bio" class="profile-header__bio"></p>
+          <p id="profile-email" class="profile-header__email"></p>
+          <p id="profile-member-since" class="profile-header__member-since" hidden>
+            Member since <time id="profile-created-at"></time>
+          </p>
+          <div id="profile-badges" class="profile-header__badges" aria-label="Account type"></div>
+        </div>
+        <div class="profile-header__actions">
+          <a href="#settings" class="btn btn--secondary">Edit Profile</a>
+          <a href="create-listing.html" class="btn btn--primary">Create Listing</a>
+        </div>
+      </section>
+
+      <nav class="profile-shortcuts" aria-label="Profile sections">
+        <a href="#my-listings-section">My Listings</a>
+        <a href="#favorites-section">Favorites</a>
+        <a href="#settings">Settings</a>
+      </nav>
+
+      <!-- Stats -->
+      <section class="profile-stats" aria-labelledby="stats-heading">
+        <h2 id="stats-heading" class="visually-hidden">Profile overview</h2>
+        <div class="profile-stats__grid">
+          <article class="stat-card">
+            <p class="stat-card__value" id="stat-listings">0</p>
+            <p class="stat-card__label">Listings</p>
+          </article>
+          <article class="stat-card">
+            <p class="stat-card__value" id="stat-favorites">0</p>
+            <p class="stat-card__label">Favorites</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- Sections -->
+      <div class="profile-sections">
+        <!-- My Listings -->
+        <section class="profile-section" id="my-listings-section" aria-labelledby="my-listings-heading">
+          <header class="profile-section__header">
+            <h2 id="my-listings-heading" class="profile-section__title">My Listings</h2>
+            <a href="create-listing.html" class="btn btn--primary btn--sm">Create Listing</a>
+          </header>
+          <div class="profile-section__content">
+            <div class="profile-products-grid" id="my-listings-grid">
+              <!-- Rendered by JS -->
+            </div>
+            <div class="empty-state" id="my-listings-empty" hidden>
+              <svg class="empty-state__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <path d="M14 2v6h6"/>
+                <path d="M16 13H8"/>
+                <path d="M16 17H8"/>
+                <path d="M10 9H8"/>
+              </svg>
+              <h3 class="empty-state__title">No listings yet</h3>
+              <p class="empty-state__description">Your created listings will appear here.</p>
+              <a href="create-listing.html" class="btn btn--primary">Create Your First Listing</a>
+            </div>
+          </div>
+        </section>
+
+        <!-- Favorites -->
+        <section class="profile-section" id="favorites-section" aria-labelledby="favorites-heading">
+          <header class="profile-section__header">
+            <h2 id="favorites-heading" class="profile-section__title">Favorites</h2>
+          </header>
+          <div class="profile-section__content">
+            <div class="profile-products-grid" id="favorites-grid">
+              <!-- Rendered by JS -->
+            </div>
+            <div class="empty-state" id="favorites-empty" hidden>
+              <svg class="empty-state__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+              </svg>
+              <h3 class="empty-state__title">No favorites yet</h3>
+              <p class="empty-state__description">Items you favorite will appear here.</p>
+              <a href="marketplace.html" class="btn btn--primary">Browse Marketplace</a>
+            </div>
+          </div>
+        </section>
+
+        <!-- Settings -->
+        <section class="profile-section" id="settings" aria-labelledby="settings-heading">
+          <header class="profile-section__header">
+            <h2 id="settings-heading" class="profile-section__title">Settings</h2>
+          </header>
+          <div class="profile-section__content">
+            <div class="profile-settings" id="settings-form">
+              <section class="profile-settings__section" aria-labelledby="profile-details-heading">
+                <div>
+                  <h3 id="profile-details-heading" class="profile-settings__label">Profile details</h3>
+                  <p class="profile-settings__helper">Update the details shown on your profile and future listings.</p>
+                </div>
+                <div class="profile-settings__fields">
+                  <div class="form-group">
+                    <label for="settings-name" class="form-label">Full name</label>
+                    <input type="text" id="settings-name" class="form-input" autocomplete="name" maxlength="50" aria-describedby="settings-profile-error settings-profile-success">
+                  </div>
+                  <div class="form-group">
+                    <label for="settings-username" class="form-label">Username</label>
+                    <input type="text" id="settings-username" class="form-input" autocomplete="username" maxlength="24" placeholder="Choose a username" aria-describedby="settings-profile-error">
+                  </div>
+                  <div class="form-group profile-settings__bio-field">
+                    <label for="settings-bio" class="form-label">Bio</label>
+                    <textarea id="settings-bio" class="form-input" rows="3" maxlength="160" placeholder="Add a short bio" aria-describedby="settings-profile-error"></textarea>
+                  </div>
+                </div>
+                <span class="profile-settings__message profile-settings__message--error" id="settings-profile-error" role="alert" hidden></span>
+                <span class="profile-settings__message profile-settings__message--success" id="settings-profile-success" role="status" hidden></span>
+                <button type="button" class="btn btn--primary profile-settings__save-btn" id="save-profile-btn" disabled aria-disabled="true">Save Changes</button>
+              </section>
+
+              <section class="profile-settings__section" aria-labelledby="email-heading">
+                <div>
+                  <h3 id="email-heading" class="profile-settings__label">Email</h3>
+                  <p class="profile-settings__helper">Email address is read-only.</p>
+                </div>
+                <label for="settings-email" class="visually-hidden">Email</label>
+                <input type="email" id="settings-email" class="form-input" autocomplete="email" disabled aria-disabled="true">
+              </section>
+
+              <section class="profile-settings__section" aria-labelledby="reporting-heading">
+                <div>
+                  <h3 id="reporting-heading" class="profile-settings__label">Safety and reporting</h3>
+                  <p class="profile-settings__helper">Report User is unavailable in this prototype. Reports are not submitted or reviewed.</p>
+                </div>
+              </section>
+
+              <section class="profile-settings__section" aria-labelledby="account-actions-heading">
+                <div>
+                  <h3 id="account-actions-heading" class="profile-settings__label">Account Actions</h3>
+                  <p class="profile-settings__helper">Sign out of your account on this device.</p>
+                </div>
+                <div class="profile-settings__actions">
+                  <button type="button" class="btn btn--secondary" id="logout-btn">
+                    <svg class="btn__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                      <path d="M16 17l5-5-5-5"/>
+                      <path d="M21 12H9"/>
+                    </svg>
+                    Log Out
+                  </button>
+                </div>
+              </section>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- Unauthenticated state -->
+    <div id="profile-unauthenticated" class="profile-unauthenticated" hidden>
+      <div class="auth-card">
+        <div class="empty-state profile-unauthenticated__state">
+          <svg class="empty-state__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+            <circle cx="12" cy="7" r="4"/>
+          </svg>
+          <h3 class="empty-state__title">Please log in</h3>
+          <p class="empty-state__description">You need to be logged in to view your profile.</p>
+          <div class="profile-unauthenticated__actions">
+            <a href="login.html" class="btn btn--primary">Log In</a>
+            <a href="signup.html" class="btn btn--secondary">Sign Up</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer" role="contentinfo">
+    <nav class="bottom-nav" aria-label="Primary navigation">
+      <a href="index.html" class="bottom-nav__item">
+        <svg class="bottom-nav__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+          <path d="M9 22V12h6v10"/>
+        </svg>
+        <span>Home</span>
+      </a>
+      <a href="marketplace.html" class="bottom-nav__item">
+        <svg class="bottom-nav__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="9" cy="21" r="1"/>
+          <circle cx="20" cy="21" r="1"/>
+          <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+        </svg>
+        <span>Marketplace</span>
+      </a>
+      <a href="requests.html" class="bottom-nav__item">
+        <svg class="bottom-nav__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <path d="M14 2v6h6"/>
+          <path d="M16 13H8"/>
+          <path d="M16 17H8"/>
+          <path d="M10 9H8"/>
+        </svg>
+        <span>Requests</span>
+      </a>
+      <a href="messages.html" class="bottom-nav__item">
+        <svg class="bottom-nav__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+        </svg>
+        <span>Messages</span>
+      </a>
+      <a href="profile.html" class="bottom-nav__item bottom-nav__item--active" aria-current="page">
+        <svg class="bottom-nav__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+          <circle cx="12" cy="7" r="4"/>
+        </svg>
+        <span>Profile</span>
+      </a>
+    </nav>
+    <p class="footer__copyright">&copy; 2026 ReDeal. All rights reserved.</p>
+  </footer>
+
+</body>
+</html>

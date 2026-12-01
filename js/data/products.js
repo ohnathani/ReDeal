@@ -137,7 +137,7 @@ export const seedProducts = [
   },
   {
     id: '7',
-    title: 'Assorted Books Collection',
+    title: 'Harry Potter Book Box Set',
     price: '₱2,800',
     category: 'books',
     condition: 'like-new',
@@ -152,12 +152,12 @@ export const seedProducts = [
     openToOffers: true,
     likes: 14,
     createdAt: '2026-11-04T08:00:00Z',
-    description: 'Collection of assorted paperback books in excellent condition. Various genres including fiction, non-fiction, and classics. No creases or tears. Great for readers looking to expand their library.',
+    description: 'Harry Potter book box set in excellent condition. No creases or torn pages, and the books have been kept on a shelf away from sunlight. A great set for new readers or collectors.',
     defects: ['Some books have minor shelf wear'],
   },
   {
     id: '8',
-    title: 'Road Bike - Trek Domane AL 2',
+    title: 'Mountain Bike - Trek Marlin 5',
     price: '₱22,000',
     category: 'sports',
     condition: 'good',
@@ -172,7 +172,7 @@ export const seedProducts = [
     openToOffers: true,
     likes: 11,
     createdAt: '2026-11-02T10:00:00Z',
-    description: 'Trek Domane AL 2, size Medium (54cm). 16-speed Shimano Claris drivetrain, rim brakes, 700c wheels. Recently serviced. Great for road cycling and commuting.',
+    description: 'Trek Marlin 5 hardtail mountain bike. Recently serviced, with the brakes and gears adjusted. Great for trails and daily commuting.',
     defects: ['Small scratch on top tube', 'Grips show normal wear'],
   },
   {
@@ -217,7 +217,7 @@ export const seedProducts = [
   },
   {
     id: '11',
-    title: 'Apple Magic Keyboard',
+    title: 'Keychron K2 Mechanical Keyboard',
     price: '₱4,800',
     category: 'electronics',
     condition: 'new',
@@ -232,7 +232,7 @@ export const seedProducts = [
     openToOffers: false,
     likes: 4,
     createdAt: '2026-11-04T11:30:00Z',
-    description: 'Apple Magic Keyboard with Touch ID and numeric keypad. White keys with silver aluminum enclosure. USB-C to Lightning cable included. Unopened box.',
+    description: 'Keychron K2 wireless mechanical keyboard. Works over Bluetooth or a USB-C cable and connects to Windows and Mac. Unopened box.',
     defects: [],
   },
   {

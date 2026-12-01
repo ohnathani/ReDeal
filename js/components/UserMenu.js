@@ -3,11 +3,9 @@
  * Avatar-triggered dropdown with user actions
  */
 
-import { $, $$, createElement } from '../utils/dom.js';
-import { onReady, delegate, trapFocus } from '../utils/events.js';
-import { logout, isDemoUser, getCurrentUser } from '../data/auth.js';
-
-let currentMenu = null;
+import { createElement } from '../utils/dom.js';
+import { trapFocus } from '../utils/events.js';
+import { logout, getCurrentUser } from '../data/auth.js';
 
 /**
  * Build an icon from SVG inner markup.
@@ -64,9 +62,9 @@ export function createUserMenu({ trigger }) {
       // Divider
       createElement('div', { class: 'user-menu__divider', role: 'separator' }),
 
-      // Menu items
-      createMenuItem('My Listings', 'profile.html', 'list'),
-      createMenuItem('Favorites', 'profile.html#favorites', 'heart'),
+      // Menu items (hashes match the section ids in profile.html)
+      createMenuItem('My Listings', 'profile.html#my-listings-section', 'list'),
+      createMenuItem('Favorites', 'profile.html#favorites-section', 'heart'),
       createMenuItem('Settings', 'profile.html#settings', 'settings'),
 
       // Divider
@@ -192,8 +190,6 @@ export function createUserMenu({ trigger }) {
     if (e.key === 'Escape') {
       close();
       trigger.focus();
-    } else if (e.key === 'Tab' && dropdown) {
-      // Let trapFocus handle tab cycling
     }
   }
 
@@ -216,15 +212,17 @@ export function createUserMenu({ trigger }) {
     window.location.href = 'index.html';
   }
 
-  // Attach click handler to trigger
-  trigger.addEventListener('click', (e) => {
+  function onTriggerClick(e) {
     e.preventDefault();
     toggle();
-  });
+  }
 
-  // Listen for auth changes to close menu
-  window.addEventListener('auth:logout', close);
-  window.addEventListener('auth:login', close);
+  // Named handlers so destroy() can remove them (they used to pile up)
+  const onAuthChange = () => close();
+
+  trigger.addEventListener('click', onTriggerClick);
+  window.addEventListener('auth:logout', onAuthChange);
+  window.addEventListener('auth:login', onAuthChange);
 
   return {
     open,
@@ -232,6 +230,9 @@ export function createUserMenu({ trigger }) {
     toggle,
     destroy() {
       close();
+      trigger.removeEventListener('click', onTriggerClick);
+      window.removeEventListener('auth:logout', onAuthChange);
+      window.removeEventListener('auth:login', onAuthChange);
       dropdown?.remove();
       dropdown = null;
     },
@@ -244,7 +245,7 @@ export function createUserMenu({ trigger }) {
  * @returns {Object|null} Menu controller
  */
 export function initUserMenu(triggerSelector = '[data-user-menu-trigger]') {
-  const trigger = $(triggerSelector);
+  const trigger = document.querySelector(triggerSelector);
   if (!trigger) return null;
 
   return createUserMenu({ trigger });
