@@ -3,6 +3,8 @@ import { getCategoryName } from '../js/data/categories.js';
 import { getCurrentUser, logout } from '../js/data/auth.js';
 import { products } from '../js/data/products.js';
 import { getFavorites, toggleFavorite } from '../js/utils/favorites.js';
+import { isInCart, addToCart, getCartCount } from '../js/data/cart.js';
+import { showToast } from '../js/utils/toast.js';
 import { trapFocus } from '../js/utils/events.js';
 
 const homeProducts = products.slice(0, 6);
@@ -39,6 +41,55 @@ function readTourComplete() {
     console.warn('Could not read the homepage tour state:', error);
     return true;
   }
+}
+
+const CART_ICON = (
+  <svg className="icon icon--md" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="9" cy="21" r="1" />
+    <circle cx="20" cy="21" r="1" />
+    <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+  </svg>
+);
+
+/**
+ * Cart link rendered by React itself (header topbar right side / bottom nav
+ * rightmost item) so React re-renders can never drop or duplicate it.
+ * Count syncs via cart:changed + cross-tab storage events.
+ */
+function CartNavLink({ variant }) {
+  const [count, setCount] = useState(() => getCartCount());
+
+  useEffect(() => {
+    const sync = () => setCount(getCartCount());
+    const onStorage = (event) => { if (event.key === 'redeal_cart') sync(); };
+    window.addEventListener('cart:changed', sync);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('cart:changed', sync);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
+  const isCartPage = /(^|\/)cart\.html$/.test(window.location.pathname);
+  const label = count === 1 ? 'Cart, 1 item' : `Cart, ${count} items`;
+  const current = isCartPage ? { 'aria-current': 'page' } : {};
+
+  if (variant === 'bottom') {
+    return (
+      <a href="cart.html" className="bottom-nav__item" data-cart-link="" aria-label={label} {...current}>
+        <span className="bottom-nav__icon" aria-hidden="true">{CART_ICON}</span>
+        <span>Cart</span>
+        <span className="nav-badge" data-cart-count="" hidden={count === 0}>{count}</span>
+      </a>
+    );
+  }
+  return (
+    <a href="cart.html" className="header__cart-link" data-cart-link="" aria-label={label} {...current}>
+      <span className="header__cart-icon" aria-hidden="true">{CART_ICON}</span>
+      <span className="visually-hidden">Cart</span>
+      <span className="nav-badge" data-cart-count="" hidden={count === 0}>{count}</span>
+    </a>
+  );
 }
 
 function HomeHeader({ user }) {
@@ -152,7 +203,8 @@ function HomeHeader({ user }) {
                   <div className="user-menu__divider" role="separator" />
                   <a className="user-menu__item" href="profile.html" role="menuitem">My Listings</a>
                   <a className="user-menu__item" href="profile.html#favorites" role="menuitem">Favorites</a>
-                  <a className="user-menu__item" href="profile.html#settings" role="menuitem">Settings</a>
+                  <a className="user-menu__item" href="cart.html" role="menuitem">Cart</a>
+                  <a className="user-menu__item" href="settings.html" role="menuitem">Settings</a>
                   <div className="user-menu__divider" role="separator" />
                   <button className="user-menu__item user-menu__item--destructive" type="button" role="menuitem" onClick={handleLogout}>
                     Log Out
@@ -167,6 +219,7 @@ function HomeHeader({ user }) {
             </div>
           )}
         </div>
+        <CartNavLink variant="header" />
       </div>
       <form className="header__search" role="search" onSubmit={handleSearch}>
         <svg className="header__search-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -281,8 +334,15 @@ function HeroCarousel() {
 
 function ProductCard({ product, favoriteIds, onFavorite }) {
   const [imageFailed, setImageFailed] = useState(false);
+  const [inCart, setInCart] = useState(() => isInCart(String(product.id)));
   const isFavorite = favoriteIds.has(String(product.id));
   const likes = (Number(product.likes) || 0) + (isFavorite ? 1 : 0);
+
+  useEffect(() => {
+    const sync = () => setInCart(isInCart(String(product.id)));
+    window.addEventListener('cart:changed', sync);
+    return () => window.removeEventListener('cart:changed', sync);
+  }, [product.id]);
 
   const openProduct = () => {
     window.location.href = `product.html?id=${product.id}`;
@@ -297,7 +357,7 @@ function ProductCard({ product, favoriteIds, onFavorite }) {
       aria-label={`View ${product.title}, ${product.price}`}
       onClick={openProduct}
       onKeyDown={(event) => {
-        if (event.target.closest('.product-card__favorite')) return;
+        if (event.target.closest('.product-card__favorite, .product-card__cart-btn')) return;
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
           openProduct();
@@ -354,6 +414,25 @@ function ProductCard({ product, favoriteIds, onFavorite }) {
           <div className="product-card__avatar">{product.sellerInitials}</div>
           <span className="product-card__seller-name">{product.sellerName}</span>
         </div>
+        <button
+          type="button"
+          className={`btn btn--secondary btn--sm product-card__cart-btn${inCart ? ' is-in-cart' : ''}`}
+          aria-pressed={inCart}
+          aria-label={inCart ? `${product.title} is in your cart. Open cart` : `Add ${product.title} to cart`}
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            const result = addToCart(String(product.id));
+            if (result.added) showToast(`${product.title} added to cart`);
+            else window.location.href = 'cart.html';
+          }}
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="9" cy="21" r="1" /><circle cx="20" cy="21" r="1" />
+            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+          </svg>
+          <span>{inCart ? 'In Cart' : 'Add to Cart'}</span>
+        </button>
       </div>
     </article>
   );
@@ -482,6 +561,7 @@ function BottomNavigation() {
           <svg className="bottom-nav__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
           <span>Profile</span>
         </a>
+        <CartNavLink variant="bottom" />
       </nav>
       <p className="footer__copyright">&copy; 2026 ReDeal. All rights reserved.</p>
     </footer>

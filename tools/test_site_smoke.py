@@ -28,12 +28,15 @@ ROUTES = (
     "login.html",
     "signup.html",
     "profile.html",
+    "settings.html",
+    "cart.html",
     "messages.html",
     "requests.html",
 )
 PROTECTED_ROUTES = (
     "create-listing.html",
     "profile.html",
+    "settings.html",
     "messages.html",
     "requests.html",
 )
@@ -127,7 +130,7 @@ def assert_no_horizontal_overflow(driver, route_label):
 def test_build_outputs():
     missing = [route.split("?")[0] for route in ROUTES
                if not (ROOT / "dist" / route.split("?")[0]).is_file()]
-    check(not missing, "production build emits all nine HTML routes")
+    check(not missing, "production build emits all HTML routes")
     check((ROOT / "dist" / "assets").is_dir(), "production build copies static assets")
 
 
@@ -242,11 +245,11 @@ def test_product_actions(driver, base_url, product_url):
 
     favorite = driver.find_element(By.CSS_SELECTOR, '[data-action="toggle-favorite"]')
     original = favorite.get_attribute("aria-pressed")
-    favorite.click()
+    click_in_viewport(driver, favorite)
     wait_for(driver, lambda _current: favorite.get_attribute("aria-pressed") != original)
     check(True, "product favorite action toggles")
 
-    driver.find_element(By.CSS_SELECTOR, '[data-action="make-offer"]').click()
+    click_in_viewport(driver, driver.find_element(By.CSS_SELECTOR, '[data-action="make-offer"]'))
     offer = wait_for(driver, EC.visibility_of_element_located((By.ID, "offer-input")))
     offer.send_keys("1200")
     submit = driver.find_element(By.CSS_SELECTOR, ".modal__footer .btn--primary")

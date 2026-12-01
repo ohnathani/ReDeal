@@ -24,6 +24,8 @@ export default defineConfig({
         login: resolve(root, 'login.html'),
         signup: resolve(root, 'signup.html'),
         profile: resolve(root, 'profile.html'),
+        settings: resolve(root, 'settings.html'),
+        cart: resolve(root, 'cart.html'),
         messages: resolve(root, 'messages.html'),
         requests: resolve(root, 'requests.html'),
       },

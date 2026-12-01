@@ -6,6 +6,8 @@ import { requireAuth } from '../utils/auth-guard.js';
 import { getProduct } from '../data/products.js';
 import { loadConversations, saveConversations, startConversation, makeMessage } from '../data/messages.js';
 import { loadRequests } from '../data/requests.js';
+import { getSettings } from '../data/settings.js';
+import { showToast } from '../utils/toast.js';
 
 const MAX_LENGTH = 500;
 const REPLY_DELAY_MS = 1200;
@@ -120,6 +122,11 @@ function scheduleReply(conv, text) {
     persist();
     renderList();
     renderThread();
+    // Toast only when the reply lands in a conversation we're not looking at,
+    // and only if the user hasn't disabled message notifications.
+    if (conv.id !== state.activeId && getSettings().notifications.messages !== false) {
+      showToast(`New message from ${conv.name}`);
+    }
   }, REPLY_DELAY_MS);
 }
 

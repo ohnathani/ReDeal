@@ -30,6 +30,8 @@ Task tracking for the ReDeal project.
 | Status | Priority | Type | Task | Details |
 |--------|----------|------|------|---------|
 | `[x]` | LOW | FIX | Verify header search on `index.html` and `product.html` | Done 2026-12-01 (P1-02): header search wired on `product.html` and `profile.html` (submits to `marketplace.html?q=`); homepage search is handled by the React homepage |
+| `[x]` | MED | FIX | Homepage cart link vanished on some React re-renders ("two cart states") | Done 2026-12-01 (P4 follow-up): cart link now rendered natively by React (`CartNavLink` in `src/HomePage.jsx`) instead of DOM injection from `src/main.jsx`; regression test in `tools/test_phase11.py` (51/51 PASS) |
+| `[x]` | LOW | FIX | Category pills/chips lost top border on hover/focus (clipped by scroll row) | Done 2026-12-01: `overflow-x: auto` rows computed `overflow-y: auto` with `padding-top: 0`, clipping hover lift + focus ring; added `padding-top: var(--space-sm)` to `.category-shortcuts__list`, `.requests-chips`, `.gallery__thumbs`, `.recently-viewed__list`; `tools/test_scroller_clip.py` 35/35 PASS |
 
 ---
 
@@ -103,6 +105,7 @@ Task tracking for the ReDeal project.
 | 2026-11-22 | Messages page | Conversation list, thread, quick replies; replies simulated |
 | 2026-11-22 | Page consistency fixes | Requests page uses shared layout; logo removed from messages; `header__auth` added to login/signup; favicon tool moved to `tools/`; `sell.html` removed; manifest paths fixed (console clean on Requests page) |
 | 2026-12-01 | React/Vite homepage migration + improvement program (P0–P3) | Homepage migrated to React/Vite with scroll feedback and reveals; XSS escaping, `[hidden]` guards, overflow fixes, modal single-open guard, header search wiring, `?redirect=` support, site-wide toast, local placeholder image, CSS-only microinteractions (reduced-motion safe), category photos + `IMAGE_SOURCES.md`, recently-viewed strip, full responsive/a11y sweep (P3-05), and final regression (P3-06: smoke 43/43, animations 21/21, console SEVERE=0) — all browser-verified; see `IMPLEMENTATION_PLAN.md` / `IMPLEMENTATION_LOG.md` |
+| 2026-12-01 | Phase 11: shopping cart + dedicated settings page (P4) | Cart (localStorage IDs, qty=1 unique listings, live price recalc, unavailable blocks checkout, honest prototype checkout) + right-side nav badge; settings.html separated from profile with only real/persisted controls (motion, toasts, message notifications) and honest Planned/Unavailable markers; homepage cart-link two-states bug fixed (React-native `CartNavLink`); `tools/test_phase11.py` 51/51 PASS, smoke 48/48 (11 routes) + animations 21/21, console errors 0; see `IMPLEMENTATION_PLAN.md` / `IMPLEMENTATION_LOG.md` |
 
 ---
 

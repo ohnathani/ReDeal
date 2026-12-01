@@ -1524,3 +1524,153 @@ background, guarded routes redirect anon → `login.html?redirect=`, console SEV
 SEVERE = 0 across smoke, audit4/audit5 runs, and the p305b sweep (post-change).
 
 *End of P3-06 entry. All planned tasks complete; P3-04 remains deferred by design. P3-07 docs finalised below/throughout.*
+
+---
+
+## 2026-12-01 — Phase 11: Shopping Cart & Dedicated Settings (plan phase P4)
+
+User spec: cart in nav with badge, Add to Cart on cards + product detail, dedicated
+cart page (summary/empty/clear-confirm, qty=1 unique listings, unavailable blocks
+checkout, localStorage IDs-only with price recalc, honest prototype checkout);
+dedicated settings.html separated from profile (every control works, is marked
+unavailable/planned, or omitted; persisted; reset-to-defaults; no fake settings);
+14 cross-feature integration tests; docs updated. Note: the spec said "update
+WEBSITE_AUDIT.md where necessary" — **that file does not exist in this repo**; the
+audit lives in `IMPLEMENTATION_LOG.md` (this file), so the log entry here covers it.
+
+### What was built
+- `js/data/cart.js` — `redeal_cart` in localStorage stores product IDs only
+  (validated, trimmed, deduped, order kept). `addToCart` is a no-op on duplicates
+  (second-hand listings are unique → qty always 1). Prices are always recalculated
+  from the live catalog via `parsePrice(product.price)`; unavailable = missing
+  product or `status` sold/unavailable/removed. `cart:changed` CustomEvent +
+  `storage` listener for cross-tab sync. `mountCartBadges()` injects the Cart link
+  at the **right side of the header topbar** (user request: "put cart in right side
+  of page"; appended after `.header__auth`, so it survives `renderAuthSection`) and
+  as the rightmost `.bottom-nav__item` on mobile, with a `.nav-badge` count.
+  Wired from `Header.initHeader` (all vanilla pages) and `src/main.jsx` (React
+  homepage, via rAF + `cart:changed`).
+- Add to Cart buttons — `Card.js` cards and React `HomePage.jsx` cards
+  (`data-cart-btn`, stopPropagation, "In Cart" state; clicking an in-cart button
+  opens the cart), `ProductDetail.js` desktop actions + mobile action bar
+  (`data-action="add-to-cart"`, aria-pressed synced on `cart:changed`). Toast
+  feedback via `showToast`.
+- `cart.html` + `js/pages/Cart.js` + `css/cart.css` — item rows (image w/ error
+  fallback, title link, seller, condition, unit price, "Qty 1 (unique listing)",
+  Remove), unavailable items dashed + badged + excluded from subtotal/total +
+  checkout disabled (`aria-disabled` + title), empty state, clear-cart via Modal
+  confirm, summary (subtotal + total; no fee rows — none are defined), honest
+  prototype checkout alert (no payment processing, no payment details collected),
+  responsive 2-column ≥1024px with sticky summary.
+- `js/data/settings.js` — `redeal_settings` in localStorage; only real prefs stored:
+  `motion` ('full'|'reduced' → `data-motion` on `<html>`, handled by a
+  high-specificity no-`!important` override appended to `main.css`) and
+  `notifications.toasts` (gates `showToast` globally) / `notifications.messages`
+  (gates the new toast on simulated replies in `Messages.js`). `saveSettings` /
+  `resetSettings` / `applySettings` + `settings:changed` event.
+- `settings.html` + `js/pages/Settings.js` + `css/settings.css` — Account (read-only
+  name/username/email/member-since; password change marked **unavailable** with the
+  plaintext-localStorage reason), Appearance (working motion select; dark mode row
+  marked **Planned** — no dark theme exists), Notifications (working toasts +
+  messages toggles; listings/saved-item rows disabled + **Planned**), Privacy &
+  Safety (honest prototype limitations note; block/report **Unavailable**, P3-04
+  deferred), General (About/Help/Terms info modals, reset-to-defaults with confirm,
+  logout with confirm). Every control works or is honestly marked — nothing faked.
+- Profile/Settings split — `profile.html`: `#settings` section replaced by
+  `#edit-profile` (identity form, same field IDs so `Profile.js` mostly unchanged)
+  + an Account section (read-only email, safety note, logout) linking to Settings;
+  shortcuts + Edit Profile retargeted; `Profile.js` hash retargeted to
+  `#edit-profile`. User menus (`UserMenu.js`, `HomePage.jsx`): Cart → `cart.html`,
+  Settings → `settings.html`.
+- `vite.config.js` — `settings.html` + `cart.html` added as build inputs.
+- `css/product-detail.css` — `.product-actions` wraps at ≥768px (the new Add to
+  Cart button otherwise re-created the P0-03 horizontal overflow at desktop
+  widths; verified `scrollWidth===clientWidth` at 1440/390 again).
+
+### Verification (all browser-run against `npm run build` output)
+- `tools/test_phase11.py` (new, 46 checks) — **46/46 PASS**: guest login; cart link
+  is rightmost element of header topbar + rightmost bottom-nav item; badge hidden at
+  0; add from marketplace card → badge 1 + In Cart state; duplicate click → no
+  duplicate (qty 1), opens cart; second product → badge 2; product-detail add →
+  badge 3 + aria-pressed; badge consistent on index/marketplace/requests; cart page
+  lists all items, all "Qty 1", subtotal=total=sum of live prices (₱5,750 in run),
+  checkout enabled; reload persistence; remove updates list+badge+summary;
+  injected bogus id `999999` → unavailable row + notice + checkout disabled; empty
+  state; clear-cart confirm → empty + badge 0; settings: all 5 sections, password
+  marked unavailable, motion=reduced applies immediately + persists across reload +
+  select reflects it, notif toggle persisted, reset-to-defaults restores; profile
+  has `#edit-profile` and no `#settings`, shortcuts Settings → settings.html;
+  homepage user menu Settings/Cart links; no horizontal overflow on cart/settings/
+  profile at 1440 and 390; zero JS console/unhandled errors.
+- `tools/test_site_smoke.py` — extended to 11 routes (added cart.html + settings.html,
+  settings protected) — **all PASS**, including responsive overflow on every route
+  and console errors = 0.
+- `tools/test_homepage_animations.py` — **all PASS** (no regressions from the React
+  header/menu changes).
+- Build note: the intermittent `vite:html-inline-proxy` "No matching HTML proxy
+  module" failures were root-caused — **not** a race. Vite's inline-script proxy
+  cache is keyed by `config.root`, and when the shell cwd has a lowercase drive
+  letter (`c:\Users\...`, as this harness reports) while Rollup input ids resolve
+  through realpath to `C:/Users/...`, the cache lookup misses and every build
+  fails on a random page's inline script. Fix for this environment: run builds
+  from a capital-C path (`cd /C/Users/Dev/Desktop/School/ReDeal CMSC 3 &&
+  npm run build`) — then builds are 100% reliable. A stale `npm run dev` process
+  from an earlier session was also killed (it had been contributing to the
+  flakiness). HEAD was verified building fine in a separate worktree.
+
+### Follow-up fix (same day) — homepage "two cart states" bug
+- **Symptom**: on `index.html` the cart link/badge appeared in one UI state and
+  vanished in another (e.g. after opening the user menu or typing in search).
+- **Root cause**: `src/main.jsx` called `mountCartBadges()`, which injects a DOM
+  node into React-managed markup (`.header__topbar`, `.bottom-nav`). Any React
+  re-render removed/re-added those subtrees and the foreign node was wiped until
+  the next `cart:changed` re-injected it — so the homepage flickered between
+  "with cart" and "without cart". Vanilla pages were stable because their header
+  is static HTML (`Header.initHeader`).
+- **Fix**: the React homepage now renders the cart link **natively** — new
+  `CartNavLink` component in `src/HomePage.jsx` (header variant as last child of
+  `.header__topbar` = right side; bottom-nav variant as last item), with its own
+  `useState(getCartCount())` synced via `cart:changed` + `storage` (key
+  `redeal_cart`) events. `src/main.jsx` no longer imports/calls `mountCartBadges`
+  (injection kept only for vanilla pages; `injectCartLinks` already skips
+  containers that contain `[data-cart-link]`).
+- **Verification**: `tools/test_phase11.py` gained a regression test
+  (`test_homepage_cart_link_survives_rerenders`, 5 checks): exactly one cart link
+  in topbar (rightmost) + bottom nav (last item); still exactly one after user
+  menu open/close + typing in search (forced re-renders); still one after a
+  homepage add-to-cart (`cart:changed` re-render); badge updates live 0→1.
+  Full suites re-run from a capital-C cwd: phase11 **51/51 PASS**, smoke
+  **48/48 PASS** (11 routes, overflow + console errors = 0), animations
+  **21/21 PASS**.
+
+### Follow-up fix (same day) — category buttons' top border clipped by the scroll row
+- **Symptom**: the homepage "Popular categories" pills (and the requests-page
+  category chips) lost their top border when hovered/focused — "clipped by the
+  div on top of it".
+- **Root cause**: the chip rows are horizontal scrollers (`overflow-x: auto`).
+  Per CSS, when one axis is non-visible the other computes to `auto`, so the
+  row clips everything above its content box — and the rows had
+  `padding-top: 0`. The pills' hover lift (`translateY(-2px)`) and the
+  `:focus-visible` outline (2px + 2px offset) extended above the clip edge and
+  were cut off, taking the top border with them. Verified in-browser:
+  `overflow-y: auto`, `padding-top: 0px`, item top == list top exactly.
+- **Fix**: `padding-top: var(--space-sm)` added to every horizontal scroller
+  that contains focusable/liftable children — `.category-shortcuts__list`
+  (components.css), `.requests-chips` (requests.css), `.gallery__thumbs`
+  (components.css + product-detail.css), `.recently-viewed__list`
+  (product-detail.css). Also aligned `.requests-chip:focus-visible` with the
+  design-system focus tokens (`--focus-ring-width/offset/color`) instead of a
+  hardcoded 3px outline. All values from `variables.css`; no layout shift
+  beyond a few px of inner padding.
+- **Verification**: new `tools/test_scroller_clip.py` — **35/35 PASS** at
+  1440px and 390px on index/requests/product: each scroller has padding-top
+  ≥ 4px, the child's focus ring (width+offset) fits inside it, a real
+  mouse-hover lift stays inside the clip box, and the keyboard-focused child's
+  top edge sits at the padding box. Regression suites re-run: smoke **48/48**,
+  phase11 **51/51**, animations **21/21** — all PASS, console errors 0.
+
+### Status
+P4-01…P4-08 all **Done** in `IMPLEMENTATION_PLAN.md` (evidence above). P5
+(floating chat windows spec) remains queued/Planned. Nothing from Phase 11 is
+committed yet (user has not asked for a commit).
+

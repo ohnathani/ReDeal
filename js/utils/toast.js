@@ -5,6 +5,7 @@
  */
 
 import { createElement } from './dom.js';
+import { getSettings } from '../data/settings.js';
 
 let toastEl = null;
 let hideTimer = null;
@@ -17,6 +18,9 @@ let removeTimer = null;
  * @param {number} [options.duration=3000] - Visible duration in ms
  */
 export function showToast(message, { duration = 3000 } = {}) {
+  // Respect the user's notification preference (Settings → Notifications)
+  if (getSettings().notifications.toasts === false) return;
+
   // Remove existing toast immediately
   if (toastEl) {
     clearTimeout(hideTimer);

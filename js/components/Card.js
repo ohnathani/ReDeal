@@ -5,9 +5,24 @@
 
 import { createElement, escapeHtml } from '../utils/dom.js';
 import { toggleFavorite as toggleFavoriteUtil, isFavorite } from '../utils/favorites.js';
+import { isInCart, addToCart } from '../data/cart.js';
+import { showToast } from '../utils/toast.js';
 
 const HEART_PATH = 'M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z';
 const TAG_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><path d="M7 7h.01"/></svg>';
+const CART_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>';
+
+/** Keep every card's Add-to-Cart button in sync with the cart (same tab or another) */
+window.addEventListener('cart:changed', () => {
+  document.querySelectorAll('[data-cart-btn]').forEach((btn) => {
+    const inCart = isInCart(btn.dataset.cartBtn);
+    const title = btn.dataset.cartTitle || 'Item';
+    btn.classList.toggle('is-in-cart', inCart);
+    btn.setAttribute('aria-pressed', String(inCart));
+    btn.setAttribute('aria-label', inCart ? `${title} is in your cart. Open cart` : `Add ${title} to cart`);
+    btn.innerHTML = inCart ? `${CART_ICON}<span>In Cart</span>` : `${CART_ICON}<span>Add to Cart</span>`;
+  });
+});
 
 /**
  * Heart icon markup. Built as a string and set with innerHTML so the browser
@@ -149,12 +164,37 @@ export class ProductCard {
     }, escapeHtml(this.sellerName)));
 
     details.appendChild(sellerRow);
+
+    // Add to Cart — second-hand listings are unique, so duplicate adds are
+    // rejected by the cart and the button shows an "In Cart" state instead.
+    const inCart = isInCart(String(this.id));
+    const cartBtn = createElement('button', {
+      type: 'button',
+      class: `btn btn--secondary btn--sm product-card__cart-btn${inCart ? ' is-in-cart' : ''}`,
+      'data-cart-btn': String(this.id),
+      'data-cart-title': this.title,
+      'aria-pressed': String(inCart),
+      'aria-label': inCart ? `${this.title} is in your cart. Open cart` : `Add ${this.title} to cart`,
+      html: inCart ? `${CART_ICON}<span>In Cart</span>` : `${CART_ICON}<span>Add to Cart</span>`,
+    });
+    cartBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const result = addToCart(String(this.id));
+      if (result.added) {
+        showToast(`${this.title} added to cart`);
+      } else {
+        window.location.href = 'cart.html';
+      }
+    });
+    details.appendChild(cartBtn);
+
     article.appendChild(details);
 
     // Click handler
     if (this.onClick) {
       article.addEventListener('click', (e) => {
-        if (!e.target.closest('.product-card__favorite')) {
+        if (!e.target.closest('.product-card__favorite, .product-card__cart-btn')) {
           this.onClick(this.id, e);
         }
       });
@@ -162,8 +202,8 @@ export class ProductCard {
 
     // Keyboard support
     article.addEventListener('keydown', (e) => {
-      // Let the favorite button handle its own Enter/Space
-      if (e.target.closest('.product-card__favorite')) return;
+      // Let the favorite/cart buttons handle their own Enter/Space
+      if (e.target.closest('.product-card__favorite, .product-card__cart-btn')) return;
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         if (this.onClick) {

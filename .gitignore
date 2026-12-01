@@ -55,6 +55,8 @@ Thumbs.db
 # Testing (if added later)
 coverage/
 .nyc_output/
+__pycache__/
+*.pyc
 
 # TypeScript (if added later)
 *.tsbuildinfo

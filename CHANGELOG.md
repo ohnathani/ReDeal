@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12-01 — Phase 11: Shopping cart & dedicated settings page (P4, see `IMPLEMENTATION_PLAN.md` / `IMPLEMENTATION_LOG.md`)
+
+#### Added
+- **Shopping cart** — `js/data/cart.js` stores product IDs only in localStorage (`redeal_cart`), deduped/validated, with `cart:changed` events and cross-tab `storage` sync; prices are recalculated from the live catalog on every render
+- **Cart UI** — Add to Cart buttons on marketplace/homepage cards (`Card.js`, `HomePage.jsx`) and product detail (desktop actions + mobile action bar, `data-action="add-to-cart"`); right-side header cart icon with live count badge (`.header__cart-link`, rightmost `.bottom-nav__item` on mobile) on every page; toast feedback
+- **Cart page** — `cart.html` + `js/pages/Cart.js` + `css/cart.css`: item rows (image, title link, seller, condition, unit price, fixed "Qty 1 — unique listing", remove), unavailable listings badged/excluded and blocking checkout, empty state, clear-cart with confirmation modal, subtotal/total summary (no fees — none defined), honest prototype checkout modal (no payment processing, no payment details collected)
+- **Dedicated Settings page** — `settings.html` + `js/pages/Settings.js` + `css/settings.css` + `js/data/settings.js` (`redeal_settings` in localStorage): Account (read-only info; password change honestly marked unavailable), Appearance (working motion full/reduced preference applied via `data-motion` + no-`!important` CSS override; dark mode marked Planned), Notifications (working toast + message-reply toggles; the reply toast in `Messages.js` is gated by the messages pref; listings/saved marked Planned), Privacy & Safety (honest prototype notes; block/report unavailable), General (About/Help/Terms modals, reset-to-defaults with confirm, logout)
+- **Profile/Settings split** — `profile.html` now has `#edit-profile` (identity form) + an Account section linking to Settings; `profile.html#settings` removed; user menus (vanilla `UserMenu.js` + React `HomePage.jsx`) link Cart → `cart.html`, Settings → `settings.html`
+- **Tests** — `tools/test_phase11.py` (51 integration checks: nav badge placement/sync, add from card + product page, duplicate prevention, cart contents/summary/persistence, unavailable-blocks-checkout, clear-confirm, settings persistence across reload, profile separation, homepage cart-link-survives-re-renders regression, 1440/390 overflow, zero console errors); smoke suite extended to 11 routes
+
+#### Fixed
+- Horizontal overflow on `product.html` at desktop widths caused by the new Add to Cart button — `.product-actions` now wraps at ≥768px (`css/product-detail.css`)
+- **Homepage showed two cart states (cart link/badge vanished on some re-renders)** — root cause: `src/main.jsx` injected the cart link into React-managed DOM, which re-renders wiped. The React homepage now renders it natively (`CartNavLink` in `src/HomePage.jsx`, header right side + bottom-nav last item, live badge via `cart:changed`/`storage`); regression test added to `tools/test_phase11.py` (now 51 checks, all PASS; smoke 48/48, animations 21/21)
+- **Category buttons (homepage pills, requests chips) lost their top border on hover/focus** — the horizontal chip rows (`overflow-x: auto` ⇒ `overflow-y` clips) had `padding-top: 0`, so the hover lift and focus ring were clipped at the top edge. Added `padding-top: var(--space-sm)` to `.category-shortcuts__list`, `.requests-chips`, `.gallery__thumbs`, `.recently-viewed__list`; aligned `.requests-chip:focus-visible` with the `--focus-ring-*` tokens; new regression suite `tools/test_scroller_clip.py` (35/35 PASS at 1440/390)
+
 ### 2026-12-01 — Cohesion/reliability program (P0–P3, see `IMPLEMENTATION_PLAN.md` / `IMPLEMENTATION_LOG.md`)
 
 #### Added

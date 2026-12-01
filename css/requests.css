@@ -73,6 +73,9 @@
   display: flex;
   gap: var(--space-sm);
   overflow-x: auto;
+  /* Top padding keeps the chips' focus ring inside the scroll clip box
+     (overflow-x: auto clips anything above the content box) */
+  padding-top: var(--space-sm);
   padding-bottom: var(--space-sm);
   margin-bottom: var(--space-md);
 }
@@ -103,8 +106,8 @@
 }
 
 .requests-chip:focus-visible {
-  outline: 3px solid var(--color-primary);
-  outline-offset: 2px;
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
 }
 
 /* Cards grid: one column on phones, more on larger screens */

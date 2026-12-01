@@ -11,6 +11,8 @@ A static frontend project for CMSC 3 coursework. The homepage is built with Reac
 - Homepage scroll progress and motion-aware staggered reveals
 - Real local photo library (homepage category chips + product photos; sources in `IMAGE_SOURCES.md`, zero external image requests)
 - Recently-viewed strip on product pages
+- Shopping cart (`cart.html`): Add to Cart on cards and product pages, right-side header cart icon with live count badge, localStorage ID persistence with live price recalculation, unique-listing qty=1, unavailable listings block checkout, honest prototype checkout (no payments)
+- Dedicated Settings page (`settings.html`): account info, motion + notification preferences (persisted, reset-to-defaults), honest Planned/Unavailable markers — nothing faked; profile keeps only identity editing
 - Existing static pages remain available during the incremental migration
 - Clean, maintainable code organization
 - **Electric Violet** design system (centralized in `css/variables.css`)
@@ -66,17 +68,19 @@ npm install
    ```bash
    npm run build
    ```
-   The build includes all nine HTML page entries and copies static assets into `dist/`.
+   The build includes all eleven HTML page entries and copies static assets into `dist/`.
 
 ### Browser Checks
 
-Run `python .\tools\test_site_smoke.py` for the multi-page smoke suite (auth, marketplace filters, listing creation, offers, messages, profile, requests, responsive overflow) and `python .\tools\test_homepage_animations.py` for homepage animations, scroll progress, reduced motion, and responsive layout. The Python Selenium package and a supported browser must be installed.
+Run `python .\tools\test_site_smoke.py` for the multi-page smoke suite (auth, marketplace filters, listing creation, offers, messages, profile, cart, settings, requests, responsive overflow), `python .\tools\test_phase11.py` for the cart + settings integration suite, `python .\tools\test_homepage_animations.py` for homepage animations, scroll progress, reduced motion, and responsive layout, and `python .\tools\test_scroller_clip.py` to verify horizontal chip/scroll rows don't clip hover/focus states. The Python Selenium package and a supported browser must be installed.
 
 ## Project Structure
 
 ```
 ReDeal CMSC 3/
-├── index.html              # Main entry point
+├── index.html              # Main entry point (React homepage)
+├── cart.html               # Shopping cart page
+├── settings.html           # Dedicated settings page
 ├── src/
 │   ├── main.jsx            # React entry point for the homepage
 │   └── HomePage.jsx        # Homepage components and interactions
@@ -90,8 +94,8 @@ ReDeal CMSC 3/
 │   └── <page>.css         # Per-page styles (login, marketplace, product-detail, …)
 ├── js/
 │   ├── components/        # Shared components for pages not yet migrated
-│   ├── data/              # Product, category, authentication, storage, favorites, requests, recently-viewed modules
-│   ├── pages/             # Vanilla JavaScript page controllers
+│   ├── data/              # Product, category, authentication, storage, favorites, requests, recently-viewed, cart, settings modules
+│   ├── pages/             # Vanilla JavaScript page controllers (incl. Cart.js, Settings.js)
 │   └── utils/             # Shared browser helpers (dom, events, toast, favorites, auth-guard)
 ├── assets/
 │   ├── images/
@@ -110,7 +114,7 @@ ReDeal CMSC 3/
 ├── TODO.md                # Task tracking
 ├── CHANGELOG.md           # Version history
 ├── IMAGE_SOURCES.md       # Attribution/license for every local photo
-├── IMPLEMENTATION_PLAN.md # Improvement task table (P0–P3)
+├── IMPLEMENTATION_PLAN.md # Improvement task table (P0–P4)
 ├── IMPLEMENTATION_LOG.md  # Dated, browser-verified implementation log
 └── .gitignore
 ```
