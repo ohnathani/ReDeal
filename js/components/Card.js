@@ -3,8 +3,10 @@
  * Reusable card component for products, features, etc.
  */
 
-import { createElement, escapeHtml } from '../utils/dom.js';
+import { createElement } from '../utils/dom.js';
 import { toggleFavorite as toggleFavoriteUtil, isFavorite } from '../utils/favorites.js';
+import { getCategoryName } from '../data/categories.js';
+import { formatTimeAgo } from '../utils/time.js';
 
 const HEART_PATH = 'M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z';
 const TAG_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><path d="M7 7h.01"/></svg>';
@@ -28,8 +30,9 @@ export class ProductCard {
    * @param {string} data.id - Product ID
    * @param {string} data.title - Product title
    * @param {string} data.price - Price string (e.g., "₱145")
-   * @param {string} data.category - Category (e.g., "Furniture")
-   * @param {string} data.timeAgo - Time ago string (e.g., "2h ago")
+   * @param {string} data.category - Category id (e.g., "home-garden"), shown as its display name
+   * @param {string} [data.createdAt] - ISO timestamp, shown as relative time (e.g., "2h ago")
+   * @param {string} [data.timeAgo] - Fallback time string if createdAt is missing
    * @param {string} data.sellerName - Seller name
    * @param {string} data.sellerInitials - Seller initials
    * @param {string} data.image - Image URL
@@ -42,8 +45,8 @@ export class ProductCard {
     this.id = data.id;
     this.title = data.title;
     this.price = data.price;
-    this.category = data.category;
-    this.timeAgo = data.timeAgo;
+    this.category = getCategoryName(data.category);
+    this.timeAgo = data.createdAt ? formatTimeAgo(data.createdAt) : (data.timeAgo || '');
     this.sellerName = data.sellerName;
     this.sellerInitials = data.sellerInitials;
     this.image = data.image;
@@ -69,7 +72,7 @@ export class ProductCard {
       const productImage = createElement('img', {
         class: 'product-card__image',
         src: this.image,
-        alt: escapeHtml(this.title),
+        alt: this.title,
         loading: 'lazy',
       });
 
@@ -95,7 +98,7 @@ export class ProductCard {
     // Price tag
     imageContainer.appendChild(createElement('div', {
       class: 'product-card__price-tag',
-    }, escapeHtml(this.price)));
+    }, this.price));
 
     // Overlay chips on the image: offers (bottom-left), heart + likes (bottom-right)
     if (this.openToOffers) {
@@ -130,23 +133,23 @@ export class ProductCard {
     const titleRow = createElement('div', { class: 'product-card__title-row' });
     titleRow.appendChild(createElement('h3', {
       class: 'product-card__title',
-    }, escapeHtml(this.title)));
+    }, this.title));
 
     details.appendChild(titleRow);
 
     // Meta
     details.appendChild(createElement('p', {
       class: 'product-card__meta',
-    }, `${escapeHtml(this.category)} • ${escapeHtml(this.timeAgo)}`));
+    }, `${this.category} • ${this.timeAgo}`));
 
     // Seller row
     const sellerRow = createElement('div', { class: 'product-card__seller-row' });
     sellerRow.appendChild(createElement('div', {
       class: 'product-card__avatar',
-    }, escapeHtml(this.sellerInitials)));
+    }, this.sellerInitials));
     sellerRow.appendChild(createElement('span', {
       class: 'product-card__seller-name',
-    }, escapeHtml(this.sellerName)));
+    }, this.sellerName));
 
     details.appendChild(sellerRow);
     article.appendChild(details);
