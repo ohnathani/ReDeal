@@ -6,12 +6,14 @@
 import { $, $$, createElement, escapeHtml, escapeAttr, empty } from '../utils/dom.js';
 import { showToast } from '../utils/toast.js';
 import { onReady, delegate } from '../utils/events.js';
-import { getProduct } from '../data/products.js';
+import { getProduct, mergeRemoteProducts } from '../data/products.js';
+import { fetchRemoteListing } from '../data/listings.js';
 import { getRecentlyViewed, addRecentlyViewed, MAX_RECENTLY_VIEWED } from '../data/recentlyViewed.js';
 import { getCategoryName, getConditionName } from '../data/categories.js';
 import { isFavorite as isFavoriteUtil, toggleFavorite } from '../utils/favorites.js';
 import { isInCart, addToCart } from '../data/cart.js';
 import { Modal, alert } from '../components/Modal.js';
+import { restoreSession } from '../data/auth.js';
 
 let currentProduct = null;
 let currentImageIndex = 0;
@@ -19,8 +21,8 @@ let currentImageIndex = 0;
 /**
  * Initialize the product detail page
  */
-function init() {
-
+async function init() {
+  await restoreSession();
   // Get product ID from URL
   const params = new URLSearchParams(window.location.search);
   const productId = params.get('id')?.trim();  // Trim whitespace edge cases
@@ -32,6 +34,10 @@ function init() {
 
   // Load product data
   currentProduct = getProduct(productId);
+  if (!currentProduct) {
+    currentProduct = await fetchRemoteListing(productId);
+    if (currentProduct) mergeRemoteProducts([currentProduct]);
+  }
 
   if (!currentProduct) {
     showNotFound();
@@ -719,4 +725,12 @@ function handleThumbnailClick(event, thumb) {
 }
 
 // Initialize on DOM ready
-onReady(init);
+onReady(() => {
+  init().catch(async (error) => {
+    console.error('Could not load product details:', error);
+    await alert({
+      title: 'Listing Unavailable',
+      message: error.message || 'Please try again.',
+    });
+  });
+});

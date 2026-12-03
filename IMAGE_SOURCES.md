@@ -1,6 +1,6 @@
 # ReDeal — Image Sources & Policy
 
-**Last updated:** 2026-12-01
+**Last updated:** 2026-12-02
 
 ## Policy
 
@@ -25,7 +25,8 @@
 |---|---|---|---|
 | `assets/images/placeholder.svg` | Fallback when a listing has no image (created by project, 2026-12-01) | Hand-written SVG by project | Project |
 | `assets/images/logo.svg` | Site logo | Project (note: wraps a base64 PNG, 24 KB) | Project |
-| `assets/images/favicon.svg`, `apple-touch-icon.svg`, `icon-192.svg`, `icon-512.svg` | Favicons/PWA | Project (hand-written violet "R") | Project |
+| `assets/images/redeal-logo-light.png`, `redeal-logo-dark.png` | Header wordmark variants (user-provided, 2026-12-02; cropped to visible bounds) | User-provided | User-provided |
+| `assets/images/favicon.png`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png` | Browser and PWA icons (user-provided cube artwork, resized as needed) | User-provided | User-provided |
 
 ### Product photos (seed catalog, referenced by `js/data/products.js`)
 

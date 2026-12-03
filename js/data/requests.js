@@ -1,6 +1,8 @@
 // Requests data layer: global localStorage list (redeal_requests), seeded on first read
 // so every page (Requests, Messages deep links) sees the same requests.
 
+import { getSupabaseClient, isSupabaseConfigured } from './supabase.js';
+
 export const REQUESTS_STORAGE_KEY = 'redeal_requests';
 
 // Local list for now; swap for js/data/categories.js if you want one shared source.
@@ -33,4 +35,57 @@ export function loadRequests() {
   const seeded = seedRequests();
   saveRequests(seeded); // persist so other pages (e.g. Messages ?request=) see the seeds
   return seeded;
+}
+
+function toRequest(row) {
+  return {
+    id: row.id,
+    title: row.title,
+    category: row.category,
+    budget: Number(row.budget),
+    description: row.description,
+    authorId: row.author_id,
+    authorName: row.author_name,
+    createdAt: row.created_at,
+  };
+}
+
+export async function fetchRemoteRequests() {
+  if (!isSupabaseConfigured) return [];
+  const { data, error } = await getSupabaseClient()
+    .from('requests')
+    .select('id, author_id, author_name, title, category, budget, description, created_at')
+    .eq('status', 'active')
+    .order('created_at', { ascending: false });
+  if (error) throw new Error(`Could not load requests: ${error.message}`);
+  return data.map(toRequest);
+}
+
+export async function createRemoteRequest(request) {
+  const supabase = getSupabaseClient();
+  const { data: authData, error: authError } = await supabase.auth.getUser();
+  if (authError) throw new Error(`Could not verify your account: ${authError.message}`);
+  if (!authData.user) throw new Error('You must be signed in to post a request.');
+
+  const { data, error } = await supabase
+    .from('requests')
+    .insert({
+      author_id: authData.user.id,
+      title: request.title,
+      category: request.category,
+      budget: request.budget,
+      description: request.description,
+    })
+    .select('id, author_id, author_name, title, category, budget, description, created_at')
+    .single();
+  if (error) throw new Error(`Could not post your request: ${error.message}`);
+  return toRequest(data);
+}
+
+export async function deleteRemoteRequest(id) {
+  const { error } = await getSupabaseClient()
+    .from('requests')
+    .delete()
+    .eq('id', id);
+  if (error) throw new Error(`Could not delete the request: ${error.message}`);
 }

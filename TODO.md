@@ -19,7 +19,7 @@ Task tracking for the ReDeal project.
 | `[ ]` | MED | FEAT | Edit / delete / archive listing | Deferred from Phase 3 |
 | `[ ]` | MED | FEAT | Image upload for listings | Create Listing accepts an image URL only |
 | `[ ]` | LOW | FEAT | Draft auto-save in Create Listing | Progress is saved only on submit |
-| `[ ]` | LOW | FEAT | Real messaging | Messages are simulated and stored in the browser; real chat needs a backend, which is out of scope |
+| `[ ]` | MED | FEAT | Realtime messaging | Messages persist in Supabase for signed-in users; live delivery/notifications still need realtime subscriptions |
 
 ---
 
@@ -40,7 +40,8 @@ Task tracking for the ReDeal project.
 | Status | Priority | Type | Task | Details |
 |--------|----------|------|------|---------|
 | `[x]` | MED | TECH | Verify Phase 4 in the browser | Done 2026-12-01: full browser audit + journey regression recorded in `IMPLEMENTATION_LOG.md` (14 journeys, 9 routes, console clean) |
-| `[ ]` | MED | TECH | Plaintext passwords in localStorage | Acceptable only for this prototype with fake credentials. Do not deploy without real backend auth |
+| `[ ]` | HIGH | TECH | Apply and verify Supabase schema | Apply both migrations to the connected project, set Auth redirect URLs, then verify account creation and RLS policies against a test account |
+| `[x]` | MED | TECH | Replace browser password auth | Done 2026-12-02: Supabase Auth now handles real accounts; first startup strips passwords from legacy local accounts while preserving their non-password profile details |
 | `[x]` | MED | DOCS | Bring README and ARCHITECTURE up to date | Done 2026-12-01 (P3-07): structure, tokens, asset layout, security note refreshed |
 | `[x]` | LOW | TECH | Cross-tab favorites sync | Done (P2-05): `storage` event listener in `js/utils/favorites.js` syncs favorites across tabs |
 | `[ ]` | LOW | TECH | Multi-image gallery support | Extend product data model to support multiple images |
@@ -87,6 +88,7 @@ Task tracking for the ReDeal project.
 
 | Date | Task | Notes |
 |------|------|-------|
+| 2026-12-03 | Supabase user data integration | Added local migrations and client integration for profiles/listings, favorites, cart, requests, conversations/messages, and preferences. Applying schema was blocked by the database safety approval; live project remains empty/unverified. |
 | 2026-11-04 | Initialize documentation system | Created AGENTS.md, CLAUDE.md, README.md, ARCHITECTURE.md, TODO.md, CHANGELOG.md, .claude/rules/*, .claude/settings.json, .gitignore |
 | 2026-11-04 | Update to Electric Violet design system | Updated all docs, rules, and created css/variables.css with new palette |
 | 2026-11-04 | Create base project structure | Created index.html, css/ (variables.css, main.css, components.css), js/ (main.js, utils/, components/) |

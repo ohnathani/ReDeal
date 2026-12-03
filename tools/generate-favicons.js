@@ -1,6 +1,6 @@
 (() => {
   const SIZES = [16, 32, 48, 64, 128, 180, 192, 512];
-  const SVG_PATH = '../assets/images/favicon.svg';
+  const FAVICON_PATH = '../assets/images/favicon.png';
 
   const container = document.getElementById('sizes');
   const errorEl = document.getElementById('error');
@@ -36,20 +36,11 @@
     container.appendChild(wrapper);
   }
 
-  async function init() {
-    try {
-      const response = await fetch(SVG_PATH);
-      if (!response.ok) throw new Error(`Could not load ${SVG_PATH} (${response.status})`);
-      const svgText = await response.text();
-      const blobUrl = URL.createObjectURL(new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' }));
-
-      const img = new Image();
-      img.onload = () => SIZES.forEach((size) => renderSize(img, size));
-      img.onerror = () => showError('The SVG could not be drawn.');
-      img.src = blobUrl;
-    } catch (err) {
-      showError(`${err.message}. Open this page through a local server.`);
-    }
+  function init() {
+    const img = new Image();
+    img.onload = () => SIZES.forEach((size) => renderSize(img, size));
+    img.onerror = () => showError(`Could not load ${FAVICON_PATH}. Open this page through a local server.`);
+    img.src = FAVICON_PATH;
   }
 
   function showError(message) {

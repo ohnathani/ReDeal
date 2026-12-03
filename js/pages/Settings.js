@@ -1,9 +1,8 @@
 /**
  * ReDeal — Settings Page Logic
  *
- * Every control on this page either works (persisted to localStorage via
- * js/data/settings.js and applied immediately) or is honestly marked
- * Planned / Unavailable. Nothing here pretends to do something it doesn't.
+ * Preferences sync to the signed-in Supabase account and remain locally
+ * cached for immediate use. Demo preferences stay in browser storage.
  */
 
 import { $ } from '../utils/dom.js';
@@ -15,17 +14,15 @@ import { initHeader, setCurrentPage } from '../components/Header.js';
 import { alert, confirm } from '../components/Modal.js';
 import { showToast } from '../utils/toast.js';
 
-let currentUser = requireAuth({ redirectTo: 'settings.html' });
+let currentUser = null;
 
-function init() {
+async function init() {
+  currentUser = await requireAuth({ redirectTo: 'settings.html' });
+  if (!currentUser) return;
+
   initHeader({});
   setCurrentPage('settings');
   document.title = 'Settings — ReDeal';
-
-  if (!currentUser) {
-    showUnauthenticated();
-    return;
-  }
 
   $('#settings-content').hidden = false;
   renderAccount();
@@ -102,8 +99,8 @@ function wireControls() {
     title: 'About ReDeal',
     message:
       'ReDeal is a student marketplace prototype for buying and selling second-hand items. ' +
-      'It is a front-end-only project: all data (account, listings, cart, favorites, messages) ' +
-      'lives in your browser\'s localStorage and never leaves this device.',
+      'Accounts and marketplace data use Supabase. Cart, favorites, messages, requests, and ' +
+      'preferences sync for signed-in accounts; guest/demo data stays in this browser.',
     confirmLabel: 'Got it',
   }));
 
@@ -111,8 +108,8 @@ function wireControls() {
     title: 'Help & Support',
     message:
       'Common questions: listings are unique second-hand items (quantity is always 1); your cart ' +
-      'and favorites are stored locally in this browser; checkout is not connected to a payment ' +
-      'system in this prototype. For anything else, contact the course team — there is no live ' +
+      'and favorites sync to your account when signed in; checkout is not connected to a payment ' +
+      'system. For anything else, contact the course team — there is no live ' +
       'support channel in this prototype.',
     confirmLabel: 'Got it',
   }));
@@ -120,9 +117,8 @@ function wireControls() {
   delegate(document, '#terms-btn', 'click', () => alert({
     title: 'Terms & Privacy',
     message:
-      'Prototype terms: ReDeal stores account credentials in plaintext in localStorage (this is a ' +
-      'class project, not a production service — never reuse a real password here). No data is sent ' +
-      'to any server, no payment details are collected, and block/report features are unavailable. ' +
+      'ReDeal uses Supabase Auth for accounts and Supabase database access protected by row-level ' +
+      'security. No payment details are collected, and block/report features are unavailable. ' +
       'See ARCHITECTURE.md for details.',
     confirmLabel: 'Got it',
   }));
@@ -150,10 +146,26 @@ function wireControls() {
       variant: 'secondary',
     });
     if (ok) {
-      logout();
-      window.location.href = 'index.html';
+      try {
+        await logout();
+        window.location.href = 'index.html';
+      } catch (error) {
+        console.error('Failed to log out:', error);
+        await alert({
+          title: 'Unable to Log Out',
+          message: error.message || 'Please try again.',
+        });
+      }
     }
   });
 }
 
-onReady(init);
+onReady(() => {
+  init().catch(async (error) => {
+    console.error('Could not initialize settings:', error);
+    await alert({
+      title: 'Settings Unavailable',
+      message: error.message || 'Please try again.',
+    });
+  });
+});

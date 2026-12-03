@@ -9,8 +9,8 @@
   <link rel="stylesheet" href="css/main.css">
   <link rel="stylesheet" href="css/components.css">
   <link rel="stylesheet" href="css/messages.css">
-  <link rel="icon" type="image/svg+xml" href="assets/images/favicon.svg">
-  <link rel="apple-touch-icon" href="assets/images/apple-touch-icon.svg">
+  <link rel="icon" type="image/png" href="assets/images/favicon.png">
+  <link rel="apple-touch-icon" href="assets/images/apple-touch-icon.png">
   <link rel="manifest" href="assets/manifest.json">
 </head>
 <body class="messages-page">
@@ -18,6 +18,10 @@
 
   <header class="header" role="banner">
     <div class="header__topbar">
+      <a class="header__brand" href="index.html" aria-label="ReDeal home">
+        <img class="header__brand-logo header__brand-logo--light" src="assets/images/redeal-logo-light.png" alt="" width="287" height="88">
+        <img class="header__brand-logo header__brand-logo--dark" src="assets/images/redeal-logo-dark.png" alt="" width="287" height="88">
+      </a>
       <nav class="header__nav" aria-label="Primary navigation">
         <a href="index.html" class="header__nav-link">Home</a>
         <a href="marketplace.html" class="header__nav-link">Marketplace</a>
@@ -67,7 +71,7 @@
         <div class="chat__log" id="message-log" role="log" aria-live="polite" aria-label="Messages"></div>
         <p class="chat__typing" id="typing" role="status" hidden></p>
         <div class="chat__quick" id="quick-replies" role="group" aria-label="Quick replies"></div>
-        <p class="chat__notice">Prototype: replies are simulated and stored only in this browser.</p>
+        <p class="chat__notice" id="message-mode-notice">Guest demo: replies are simulated and stored only in this browser.</p>
         <form class="chat__composer" id="composer">
           <label for="message-input" class="visually-hidden">Message</label>
           <textarea id="message-input" class="form-input chat__input" rows="1" maxlength="500" placeholder="Write a message..."></textarea>

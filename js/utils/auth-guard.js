@@ -4,6 +4,7 @@
  */
 
 import { restoreSession, getCurrentUser, setRedirectUrl } from '../data/auth.js';
+import { alert } from '../components/Modal.js';
 
 /**
  * Require authentication for a page
@@ -12,9 +13,18 @@ import { restoreSession, getCurrentUser, setRedirectUrl } from '../data/auth.js'
  * @param {string} options.redirectTo - Current page URL (for redirect after login)
  * @returns {Object|null} Current user object if authenticated, null if redirected
  */
-export function requireAuth({ redirectTo }) {
-  // Try to restore session first
-  const user = restoreSession();
+export async function requireAuth({ redirectTo }) {
+  let user;
+  try {
+    user = await restoreSession();
+  } catch (error) {
+    console.error('Could not verify the current account:', error);
+    await alert({
+      title: 'Account Connection Failed',
+      message: error.message || 'Could not verify your account. Check your connection and try again.',
+    });
+    return null;
+  }
 
   if (!user) {
     // No valid session - store redirect and navigate to login
@@ -40,9 +50,15 @@ export function optionalAuth() {
  * Redirect if already authenticated (for login/signup pages)
  * @param {string} fallback - Where to redirect authenticated users
  */
-export function redirectIfAuthenticated(fallback = 'index.html') {
-  const user = restoreSession();
-  if (user) {
-    window.location.href = fallback;
+export async function redirectIfAuthenticated(fallback = 'index.html') {
+  try {
+    const user = await restoreSession();
+    if (user) window.location.href = fallback;
+  } catch (error) {
+    console.error('Could not verify the current account:', error);
+    await alert({
+      title: 'Account Connection Failed',
+      message: error.message || 'Could not verify your account. Check your connection and try again.',
+    });
   }
 }

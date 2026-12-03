@@ -5,10 +5,11 @@
 
 import { $, $$, createElement, escapeHtml, empty } from '../utils/dom.js';
 import { onReady } from '../utils/events.js';
-import { getCurrentUser, restoreSession, logout, isDemoUser } from '../data/auth.js';
+import { getCurrentUser, restoreSession, logout, isDemoUser, consumeLegacyMigrationNotice } from '../data/auth.js';
 import { mountCartBadges } from '../data/cart.js';
 import { applySettings } from '../data/settings.js';
 import { initUserMenu } from './UserMenu.js';
+import { showToast } from '../utils/toast.js';
 
 let headerElement = null;
 let userMenuController = null;
@@ -33,8 +34,7 @@ export function initHeader({ container } = {}) {
     return null;
   }
 
-  // Restore session on init
-  const user = restoreSession();
+  const user = getCurrentUser();
   renderAuthSection(user);
 
   // Apply persisted settings (motion preference) and mount the cart nav badge
@@ -59,11 +59,26 @@ export function initHeader({ container } = {}) {
   // Listen for auth events (auth:restore handled by direct call in initHeader)
   window.addEventListener('auth:login', handleAuthChange);
   window.addEventListener('auth:logout', handleAuthChange);
+  window.addEventListener('auth:restore', handleAuthChange);
 
   // Initialize user menu if user exists
   if (user) {
     initUserMenuComponent();
   }
+
+  restoreSession()
+    .then(() => {
+      if (consumeLegacyMigrationNotice()) {
+        showToast('Old local accounts were signed out. Their profile details were kept, but passwords were removed. Create a new account to use online listings.');
+      }
+    })
+    .catch((error) => {
+      console.error('Could not restore the account in the header:', error);
+      showToast('Could not verify your account. Some account actions may be unavailable.');
+      if (consumeLegacyMigrationNotice()) {
+        showToast('Old local accounts were signed out. Their profile details were kept, but passwords were removed. Create a new account to use online listings.');
+      }
+    });
 
   initialized = true;
   return headerElement;
@@ -181,6 +196,7 @@ export function getHeader() {
 export function destroyHeader() {
   window.removeEventListener('auth:login', handleAuthChange);
   window.removeEventListener('auth:logout', handleAuthChange);
+  window.removeEventListener('auth:restore', handleAuthChange);
   destroyUserMenu();
   headerElement = null;
 }

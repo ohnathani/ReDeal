@@ -9,8 +9,8 @@
   <link rel="stylesheet" href="css/main.css">
   <link rel="stylesheet" href="css/components.css">
   <link rel="stylesheet" href="css/settings.css">
-  <link rel="icon" type="image/svg+xml" href="assets/images/favicon.svg">
-  <link rel="apple-touch-icon" href="assets/images/apple-touch-icon.svg">
+  <link rel="icon" type="image/png" href="assets/images/favicon.png">
+  <link rel="apple-touch-icon" href="assets/images/apple-touch-icon.png">
   <link rel="manifest" href="assets/manifest.json">
 </head>
 <body class="settings-page">
@@ -18,6 +18,10 @@
 
   <header class="header" role="banner">
     <div class="header__topbar">
+      <a class="header__brand" href="index.html" aria-label="ReDeal home">
+        <img class="header__brand-logo header__brand-logo--light" src="assets/images/redeal-logo-light.png" alt="" width="287" height="88">
+        <img class="header__brand-logo header__brand-logo--dark" src="assets/images/redeal-logo-dark.png" alt="" width="287" height="88">
+      </a>
       <nav class="header__nav" aria-label="Primary navigation">
         <a href="index.html" class="header__nav-link">Home</a>
         <a href="marketplace.html" class="header__nav-link">Marketplace</a>
@@ -63,9 +67,9 @@
           </div>
         </dl>
         <p class="settings-note">
-          Change password is <strong>unavailable in this prototype</strong> — accounts use plaintext
-          localStorage credentials (see <code>ARCHITECTURE.md</code>). Edit your name, username, and bio
-          from <a href="profile.html#edit-profile">Profile → Edit profile</a>.
+          Password changes are not available in the app yet; authentication is managed securely by
+          Supabase. Edit your name, username, and bio from
+          <a href="profile.html#edit-profile">Profile → Edit profile</a>.
         </p>
       </section>
 
@@ -124,8 +128,9 @@
       <section class="settings-section" aria-labelledby="settings-privacy-heading">
         <h2 id="settings-privacy-heading" class="settings-section__title">Privacy &amp; Safety</h2>
         <p class="settings-note">
-          Prototype limitations: your account, cart, favorites, and messages live only in this browser's
-          localStorage, and passwords are stored in plaintext. Nothing is sent to a server. Blocking and
+          Account data, listings, cart, favorites, requests, messages, and preferences are stored in
+          Supabase for signed-in accounts. Profile details are private to you; marketplace display names
+          appear with active listings and requests. Guest/demo data stays in this browser. Blocking and
           reporting are <strong>unavailable in this prototype</strong> — reports are not submitted or reviewed
           (deferred, see <code>IMPLEMENTATION_PLAN.md</code> P3-04).
         </p>

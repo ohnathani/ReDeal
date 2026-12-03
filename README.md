@@ -7,11 +7,12 @@ A static frontend project for CMSC 3 coursework. The homepage is built with Reac
 - Semantic HTML5 structure
 - Mobile-first responsive design (verified at 1440/1280/1024/768/390/360)
 - Accessible (WCAG 2.1 AA: 44×44px touch targets, skip links, one visible h1 per page, AA contrast)
-- React-powered homepage with shared local data and browser storage
+- React-powered homepage with shared catalog data and browser-cached account state
+- Supabase-backed accounts, profiles, listings, favorites, cart, requests, messages, and preferences (requires project schema/configuration)
 - Homepage scroll progress and motion-aware staggered reveals
 - Real local photo library (homepage category chips + product photos; sources in `IMAGE_SOURCES.md`, zero external image requests)
 - Recently-viewed strip on product pages
-- Shopping cart (`cart.html`): Add to Cart on cards and product pages, right-side header cart icon with live count badge, localStorage ID persistence with live price recalculation, unique-listing qty=1, unavailable listings block checkout, honest prototype checkout (no payments)
+- Shopping cart (`cart.html`): Add to Cart on cards and product pages, right-side header cart icon with live count badge, account-synced listing IDs with live price recalculation, unique-listing qty=1, unavailable listings block checkout, honest prototype checkout (no payments)
 - Dedicated Settings page (`settings.html`): account info, motion + notification preferences (persisted, reset-to-defaults), honest Planned/Unavailable markers — nothing faked; profile keeps only identity editing
 - Existing static pages remain available during the incremental migration
 - Clean, maintainable code organization
@@ -24,6 +25,7 @@ A static frontend project for CMSC 3 coursework. The homepage is built with Reac
 - **React** — Homepage components and state
 - **Vanilla JavaScript (ES modules)** — Existing secondary pages and shared data
 - **Vite** — Development server and multi-page production build
+- **Supabase** — Authentication and RLS-protected account and marketplace data
 
 ## Design System
 
@@ -46,11 +48,7 @@ All design tokens are defined in `css/variables.css` — the single source of tr
 
 ## Installation & Setup
 
-Install Node.js 20.19+ (or 22.12+), then install the project dependencies:
-
-```bash
-npm install
-```
+Install Node.js 20.19+ (or 22.12+).
 
 ### Run Locally
 
@@ -60,19 +58,28 @@ npm install
    cd "ReDeal CMSC 3"
    ```
 
-2. Start the Vite development server:
+2. Create a Supabase project, then run both SQL files in `supabase/migrations/` in filename order in the Supabase SQL Editor. Supabase Auth owns the `auth.users` table; the first migration adds private `profiles` and public listings with seller-name snapshots, and the second adds favorites, cart items, requests, conversations, messages, and preferences.
+
+3. In Supabase Auth settings, set the site URL and add the local and deployed app URLs to the allowed redirect URLs. Sign-up may require email confirmation, depending on the project’s Auth settings.
+
+4. Copy `.env.example` to `.env.local` and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` using the project URL and public anon/publishable key. Never use a `service_role` key in this frontend.
+
+5. Install dependencies and start the Vite development server:
    ```bash
+   npm install
    npm run dev
    ```
-3. Open the local URL printed by Vite. Build the static site with:
+   Open the local URL printed by Vite. Build the site with:
    ```bash
    npm run build
    ```
    The build includes all eleven HTML page entries and copies static assets into `dist/`.
 
+Without Supabase configuration, sample listings and guest/demo browsing remain available, but signed-in account features and cross-device sync are unavailable. Existing browser-only accounts cannot be reused with Supabase; during first startup their passwords are removed and their non-password profile details are retained locally under `redeal_legacy_profiles`. Local-only listings are not migrated to Supabase.
+
 ### Browser Checks
 
-Run `python .\tools\test_site_smoke.py` for the multi-page smoke suite (auth, marketplace filters, listing creation, offers, messages, profile, cart, settings, requests, responsive overflow), `python .\tools\test_phase11.py` for the cart + settings integration suite, `python .\tools\test_homepage_animations.py` for homepage animations, scroll progress, reduced motion, and responsive layout, and `python .\tools\test_scroller_clip.py` to verify horizontal chip/scroll rows don't clip hover/focus states. The Python Selenium package and a supported browser must be installed.
+Run `python .\tools\test_site_smoke.py` for the multi-page smoke suite (guest auth, marketplace filters, listing creation, offers, messages, profile, cart, settings, requests, responsive overflow), `python .\tools\test_phase11.py` for the cart + settings integration suite, `python .\tools\test_homepage_animations.py` for homepage animations, scroll progress, reduced motion, and responsive layout, and `python .\tools\test_scroller_clip.py` to verify horizontal chip/scroll rows don't clip hover/focus states. These suites cover guest/demo flows, not live Supabase auth/RLS; verify against a configured project after applying migrations. The Python Selenium package and a supported browser must be installed.
 
 ## Project Structure
 

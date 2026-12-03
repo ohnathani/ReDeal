@@ -3,11 +3,23 @@ import { $, createElement } from '../utils/dom.js';
 import { delegate, onReady } from '../utils/events.js';
 import { initHeader } from '../components/Header.js';
 import { requireAuth } from '../utils/auth-guard.js';
-import { getProduct } from '../data/products.js';
-import { loadConversations, saveConversations, startConversation, makeMessage } from '../data/messages.js';
-import { loadRequests } from '../data/requests.js';
+import { getProduct, mergeRemoteProducts } from '../data/products.js';
+import {
+  loadConversations,
+  saveConversations,
+  startConversation,
+  makeMessage,
+  fetchRemoteConversations,
+  startRemoteConversation,
+  sendRemoteMessage,
+  markRemoteConversationRead,
+} from '../data/messages.js';
+import { loadRequests, fetchRemoteRequests } from '../data/requests.js';
+import { fetchRemoteListings, fetchRemoteListing } from '../data/listings.js';
+import { isSupabaseConfigured } from '../data/supabase.js';
 import { getSettings } from '../data/settings.js';
 import { showToast } from '../utils/toast.js';
+import { alert } from '../components/Modal.js';
 
 const MAX_LENGTH = 500;
 const REPLY_DELAY_MS = 1200;
@@ -19,13 +31,15 @@ const AUTO_REPLIES = [
   [/thank/i, 'You are welcome!']
 ];
 const DEFAULT_REPLY = 'Sure! Let me know what works for you.';
-const state = { user: null, list: [], activeId: null, typingId: null, filter: 'all', query: '' };
+const state = { user: null, list: [], activeId: null, typingId: null, filter: 'all', query: '', remote: false };
 const timeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 const dateFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
 
 const lastMessage = (conv) => conv.messages[conv.messages.length - 1];
 const getActive = () => state.list.find((c) => c.id === state.activeId);
-const persist = () => saveConversations(state.user.id, state.list);
+const persist = () => {
+  if (!state.remote) saveConversations(state.user.id, state.list);
+};
 
 function formatStamp(iso) {
   const date = new Date(iso);
@@ -81,7 +95,9 @@ function renderThread() {
   const price = Number(conv.productPrice);
   const image = $('#thread-product-image');
   $('#thread-name').textContent = conv.name;
-  $('#thread-product').href = `product.html?id=${encodeURIComponent(conv.productId)}`;
+  $('#thread-product').href = conv.contextType === 'request'
+    ? 'requests.html'
+    : `product.html?id=${encodeURIComponent(conv.productId)}`;
   $('#thread-product-title').textContent = conv.productTitle || 'View listing';
   $('#thread-product-price').textContent = Number.isFinite(price) && price > 0 ? `₱${price.toLocaleString()}` : '';
   image.hidden = !conv.productImage;
@@ -99,11 +115,17 @@ function renderThread() {
 
 const ACTIVE_CONV_KEY = 'redeal_active_conversation';
 
-function openConversation(id) {
+async function openConversation(id) {
   state.activeId = id;
-  const conv = getActive();
+  let conv = getActive();
   if (!conv) return;
-  conv.unread = 0;
+  if (state.remote) {
+    await markRemoteConversationRead(id, state.user.id);
+    state.list = await fetchRemoteConversations(state.user.id);
+    conv = getActive();
+  } else {
+    conv.unread = 0;
+  }
   sessionStorage.setItem(ACTIVE_CONV_KEY, id); // survive refresh (URL param is stripped)
   persist();
   renderList();
@@ -130,14 +152,28 @@ function scheduleReply(conv, text) {
   }, REPLY_DELAY_MS);
 }
 
-function sendMessage(text) {
+async function sendMessage(text) {
   const conv = getActive();
   const clean = text.trim().slice(0, MAX_LENGTH);
-  if (!conv || !clean) return;
+  if (!conv || !clean) return false;
+  if (state.remote) {
+    try {
+      await sendRemoteMessage(conv.id, clean);
+      state.list = await fetchRemoteConversations(state.user.id);
+      renderList();
+      renderThread();
+      return true;
+    } catch (error) {
+      console.error('Could not send message:', error);
+      await alert({ title: 'Message Not Sent', message: error.message || 'Please try again.' });
+      return false;
+    }
+  }
   conv.messages.push(makeMessage('me', clean));
   persist();
   renderList();
   scheduleReply(conv, clean);
+  return true;
 }
 
 function setupComposer() {
@@ -156,19 +192,27 @@ function setupComposer() {
       form.requestSubmit();
     }
   });
-  form.addEventListener('submit', (e) => {
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    sendMessage(input.value);
-    input.value = '';
-    sync();
+    if (await sendMessage(input.value)) {
+      input.value = '';
+      sync();
+    }
   });
   $('#quick-replies').replaceChildren(...QUICK_REPLIES.map((text) =>
     createElement('button', { class: 'chat__chip', type: 'button' }, text)));
-  delegate($('#quick-replies'), '.chat__chip', 'click', function () { sendMessage(this.textContent); });
+  delegate($('#quick-replies'), '.chat__chip', 'click', function () { void sendMessage(this.textContent); });
 }
 
 function setupListControls() {
-  delegate($('#conversation-list'), '.chat__item', 'click', function () { openConversation(this.dataset.id); });
+  delegate($('#conversation-list'), '.chat__item', 'click', async function () {
+    try {
+      await openConversation(this.dataset.id);
+    } catch (error) {
+      console.error('Could not open conversation:', error);
+      await alert({ title: 'Conversation Unavailable', message: error.message || 'Please try again.' });
+    }
+  });
   delegate($('.chat__tabs'), '[data-filter]', 'click', function () {
     state.filter = this.dataset.filter;
     document.querySelectorAll('.chat__tab').forEach((tab) => {
@@ -189,9 +233,9 @@ function setupListControls() {
   });
 }
 
-// messages.html?product=<id> opens (or creates) a conversation with that product's seller
-// messages.html?request=<id> opens (or creates) a conversation about a posted request
-function openFromQuery() {
+// messages.html?product=<id> opens a listing conversation;
+// messages.html?request=<id> opens a request conversation.
+async function openFromQuery() {
   const params = new URLSearchParams(window.location.search);
   const productId = params.get('product');
   const requestId = params.get('request');
@@ -199,40 +243,64 @@ function openFromQuery() {
   let target = null;
   if (productId) {
     target = getProduct(productId);
+    if (!target && state.remote) target = await fetchRemoteListing(productId);
   } else if (requestId) {
-    const req = loadRequests().find((r) => String(r.id) === String(requestId));
+    const requests = state.remote ? await fetchRemoteRequests() : loadRequests();
+    const req = requests.find((r) => String(r.id) === String(requestId));
     if (req) {
       target = {
         id: String(req.id),
+        contextType: 'request',
         title: req.title,
-        price: `₱${req.budget}`,
+        price: req.budget,
         image: '',
+        sellerId: req.authorId,
         sellerName: req.authorName || 'Requester',
         sellerInitials: (req.authorName || '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase(),
       };
     }
   }
   if (!target) return;
-  openConversation(startConversation(state.list, target).id);
+  if (state.remote) {
+    const conversationId = await startRemoteConversation(target);
+    state.list = await fetchRemoteConversations(state.user.id);
+    await openConversation(conversationId);
+  } else {
+    await openConversation(startConversation(state.list, target).id);
+  }
   window.history.replaceState(null, '', window.location.pathname);
 }
 
-function init() {
-  const user = requireAuth({ redirectTo: 'messages.html' });
+async function init() {
+  const user = await requireAuth({ redirectTo: 'messages.html' });
   if (!user) return;
   initHeader({});
   state.user = user;
-  state.list = loadConversations(user.id);
+  state.remote = isSupabaseConfigured && !user.isDemo;
+  $('#message-mode-notice').textContent = state.remote
+    ? 'Messages are saved to your account. Live updates arrive when you reopen or refresh this page.'
+    : 'Guest demo: replies are simulated and stored only in this browser.';
+  if (state.remote) {
+    mergeRemoteProducts(await fetchRemoteListings());
+    state.list = await fetchRemoteConversations(user.id);
+  } else {
+    state.list = loadConversations(user.id);
+  }
   setupListControls();
   setupComposer();
   renderList();
   // Restore last-opened conversation after refresh; otherwise honor ?product=
   const savedId = sessionStorage.getItem(ACTIVE_CONV_KEY);
   if (savedId && state.list.some(c => c.id === savedId)) {
-    openConversation(savedId);
+    await openConversation(savedId);
   } else {
-    openFromQuery();
+    await openFromQuery();
   }
 }
 
-onReady(init);
+onReady(() => {
+  init().catch(async (error) => {
+    console.error('Could not initialize Messages:', error);
+    await alert({ title: 'Messages Unavailable', message: error.message || 'Please try again.' });
+  });
+});

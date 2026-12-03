@@ -4,7 +4,16 @@ import { $, createElement } from '../utils/dom.js';
 import { delegate, onReady } from '../utils/events.js';
 import { initHeader } from '../components/Header.js';
 import { requireAuth } from '../utils/auth-guard.js';
-import { loadRequests, saveRequests, REQUEST_CATEGORIES as CATEGORIES } from '../data/requests.js';
+import {
+  loadRequests,
+  saveRequests,
+  fetchRemoteRequests,
+  createRemoteRequest,
+  deleteRemoteRequest,
+  REQUEST_CATEGORIES as CATEGORIES,
+} from '../data/requests.js';
+import { isSupabaseConfigured } from '../data/supabase.js';
+import { alert } from '../components/Modal.js';
 
 const DAY_MS = 86400000;
 
@@ -15,10 +24,12 @@ const FIELDS = {
   description: { id: 'request-description', validate: (v) => (v.length < 10 ? 'Details must be at least 10 characters.' : '') }
 };
 
-const state = { user: null, requests: [], category: 'All', query: '', highlightId: null };
+const state = { user: null, requests: [], category: 'All', query: '', highlightId: null, remote: false };
 
 /* ---------- Data ---------- */
-const persist = () => saveRequests(state.requests);
+const persist = () => {
+  if (!state.remote) saveRequests(state.requests);
+};
 
 /* ---------- Rendering ---------- */
 function timeAgo(iso) {
@@ -117,19 +128,24 @@ function setFormOpen(open) {
   if (open) $('#request-title').focus();
 }
 
-function submitRequest() {
+async function submitRequest() {
   if (!Object.keys(FIELDS).map((name) => validateField(name, true)).every(Boolean)) return;
   const value = (name) => $(`#${FIELDS[name].id}`).value.trim();
-  const request = {
-    id: `req_${Date.now()}`,
+  const fields = {
     title: value('title'),
     category: value('category'),
     budget: Number(value('budget')),
     description: value('description'),
-    authorId: state.user.id,
-    authorName: state.user.name || 'You',
-    createdAt: new Date().toISOString()
   };
+  const request = state.remote
+    ? await createRemoteRequest(fields)
+    : {
+      id: `req_${Date.now()}`,
+      ...fields,
+      authorId: state.user.id,
+      authorName: state.user.name || 'You',
+      createdAt: new Date().toISOString(),
+    };
   state.requests.unshift(request);
   state.highlightId = request.id;
   state.category = 'All';
@@ -158,9 +174,14 @@ function setupForm() {
     e.target.dataset.touched = 'true';
     validateField(name, true);
   });
-  form.addEventListener('submit', (e) => {
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    submitRequest();
+    try {
+      await submitRequest();
+    } catch (error) {
+      console.error('Could not post request:', error);
+      await alert({ title: 'Request Not Posted', message: error.message || 'Please try again.' });
+    }
   });
   $('#request-category').append(...CATEGORIES.map((c) => createElement('option', { value: c }, c)));
   $('#toggle-form-btn').addEventListener('click', () => setFormOpen($('#request-form-section').hidden));
@@ -179,7 +200,7 @@ function setupList() {
     render();
   });
   // Two-step delete (no native confirm): first click arms it, second click deletes.
-  delegate($('#requests-list'), '[data-action="delete"]', 'click', function () {
+  delegate($('#requests-list'), '[data-action="delete"]', 'click', async function () {
     if (this.dataset.confirm !== 'true') {
       this.dataset.confirm = 'true';
       this.textContent = 'Confirm delete?';
@@ -191,23 +212,35 @@ function setupList() {
       }, 4000);
       return;
     }
-    state.requests = state.requests.filter((r) => r.id !== this.dataset.id);
-    persist();
-    render();
-    setStatus('Request deleted.');
+    try {
+      if (state.remote) await deleteRemoteRequest(this.dataset.id);
+      state.requests = state.requests.filter((r) => r.id !== this.dataset.id);
+      persist();
+      render();
+      setStatus('Request deleted.');
+    } catch (error) {
+      console.error('Could not delete request:', error);
+      await alert({ title: 'Request Not Deleted', message: error.message || 'Please try again.' });
+    }
   });
 }
 
-function init() {
-  const user = requireAuth({ redirectTo: 'requests.html' });
+async function init() {
+  const user = await requireAuth({ redirectTo: 'requests.html' });
   if (!user) return;
   initHeader({});
   state.user = user;
-  state.requests = loadRequests();
+  state.remote = isSupabaseConfigured && !user.isDemo;
+  state.requests = state.remote ? await fetchRemoteRequests() : loadRequests();
   setupForm();
   setupList();
   renderChips();
   render();
 }
 
-onReady(init);
+onReady(() => {
+  init().catch(async (error) => {
+    console.error('Could not initialize Requests:', error);
+    await alert({ title: 'Requests Unavailable', message: error.message || 'Please try again.' });
+  });
+});

@@ -1,14 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { getCategoryName } from '../js/data/categories.js';
 import { getCurrentUser, logout } from '../js/data/auth.js';
-import { products } from '../js/data/products.js';
+import { mergeRemoteProducts, products } from '../js/data/products.js';
+import { fetchRemoteListings } from '../js/data/listings.js';
 import { getFavorites, toggleFavorite } from '../js/utils/favorites.js';
 import { isInCart, addToCart, getCartCount } from '../js/data/cart.js';
 import { showToast } from '../js/utils/toast.js';
 import { trapFocus } from '../js/utils/events.js';
 
-const homeProducts = products.slice(0, 6);
-const featuredProducts = products.slice(0, 3);
 const homeCategories = ['electronics', 'clothing', 'furniture', 'books', 'sports', 'accessories'];
 
 const features = [
@@ -61,7 +60,10 @@ function CartNavLink({ variant }) {
 
   useEffect(() => {
     const sync = () => setCount(getCartCount());
-    const onStorage = (event) => { if (event.key === 'redeal_cart') sync(); };
+    const onStorage = (event) => {
+      const currentUser = getCurrentUser();
+      if (event.key === 'redeal_cart' || (currentUser && event.key === `redeal_cart_${currentUser.id}`)) sync();
+    };
     window.addEventListener('cart:changed', sync);
     window.addEventListener('storage', onStorage);
     return () => {
@@ -153,14 +155,23 @@ function HomeHeader({ user }) {
     return () => window.clearTimeout(timeoutId);
   }, [query]);
 
-  const handleLogout = () => {
-    logout();
-    window.location.href = 'index.html';
+  const handleLogout = async () => {
+    try {
+      await logout();
+      window.location.href = 'index.html';
+    } catch (error) {
+      console.error('Failed to log out:', error);
+      showToast(error.message || 'Could not log out. Please try again.');
+    }
   };
 
   return (
     <header className="header" role="banner">
       <div className="header__topbar">
+        <a className="header__brand" href="index.html" aria-label="ReDeal home">
+          <img className="header__brand-logo header__brand-logo--light" src="assets/images/redeal-logo-light.png" alt="" width="287" height="88" />
+          <img className="header__brand-logo header__brand-logo--dark" src="assets/images/redeal-logo-dark.png" alt="" width="287" height="88" />
+        </a>
         <nav className="header__nav" aria-label="Primary navigation">
           <a href="index.html" className="header__nav-link" aria-current="page">Home</a>
           <a href="marketplace.html" className="header__nav-link">Marketplace</a>
@@ -174,6 +185,7 @@ function HomeHeader({ user }) {
               <a href="create-listing.html" className="btn btn--primary header__new-listing" aria-label="Create new listing">
                 ➕ New Listing
               </a>
+              <CartNavLink variant="header" />
               <button
                 className="user-menu__trigger"
                 type="button"
@@ -214,12 +226,12 @@ function HomeHeader({ user }) {
             </div>
           ) : (
             <div className="auth-actions">
+              <CartNavLink variant="header" />
               <a href="login.html" className="btn btn--ghost btn--sm">Log In</a>
               <a href="signup.html" className="btn btn--primary btn--sm">Sign Up</a>
             </div>
           )}
         </div>
-        <CartNavLink variant="header" />
       </div>
       <form className="header__search" role="search" onSubmit={handleSearch}>
         <svg className="header__search-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -239,7 +251,7 @@ function HomeHeader({ user }) {
   );
 }
 
-function HeroCarousel() {
+function HeroCarousel({ featuredProducts }) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -620,6 +632,8 @@ function ScrollProgress() {
 export default function HomePage() {
   const [user, setUser] = useState(() => getCurrentUser());
   const [favoriteIds, setFavoriteIds] = useState(() => getFavorites());
+  const [homeProducts, setHomeProducts] = useState(() => products.slice(0, 6));
+  const [featuredProducts, setFeaturedProducts] = useState(() => products.slice(0, 3));
 
   useEffect(() => {
     setFavoriteIds(getFavorites());
@@ -638,6 +652,25 @@ export default function HomePage() {
       window.removeEventListener('auth:restore', syncAuth);
       window.removeEventListener('favorites:changed', syncFavorites);
       window.removeEventListener('storage', syncFavorites);
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetchRemoteListings()
+      .then((remoteProducts) => {
+        if (!active) return;
+        mergeRemoteProducts(remoteProducts);
+        setHomeProducts(products.slice(0, 6));
+        setFeaturedProducts(products.slice(0, 3));
+      })
+      .catch((error) => {
+        console.error('Could not load online homepage listings:', error);
+        showToast('Online listings could not be loaded. Showing sample listings instead.');
+      });
+
+    return () => {
+      active = false;
     };
   }, []);
 
@@ -710,7 +743,7 @@ export default function HomePage() {
               </div>
             </div>
           </div>
-          <HeroCarousel />
+          <HeroCarousel featuredProducts={featuredProducts} />
         </section>
 
         <nav className="category-shortcuts section" aria-label="Browse marketplace categories">

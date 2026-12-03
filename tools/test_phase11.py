@@ -62,20 +62,26 @@ def test_cart_nav_and_add_from_marketplace(driver, base_url):
     wait_for(driver, EC.presence_of_element_located(
         (By.CSS_SELECTOR, "#listings-grid .product-card")))
 
-    # Cart link lives on the right side: last element of the header topbar,
-    # and the rightmost item of the bottom nav. Badge hidden when empty.
+    # Cart lives between New Listing and the profile control on desktop,
+    # and remains the rightmost item of the bottom nav.
     layout = driver.execute_script(
         "const topbar = document.querySelector('.header__topbar');"
-        "const link = topbar && topbar.querySelector(':scope > [data-cart-link]');"
+        "const actions = topbar && topbar.querySelector('.auth-actions');"
+        "const link = actions && actions.querySelector(':scope > [data-cart-link]');"
+        "const listing = actions && actions.querySelector('.header__new-listing');"
+        "const profile = actions && actions.querySelector('.user-menu__trigger');"
         "const bottom = document.querySelector('.bottom-nav');"
         "const lastBottom = bottom && bottom.lastElementChild;"
+        "const children = actions ? Array.from(actions.children) : [];"
         "return {"
-        "  headerLast: !!(link && link === topbar.lastElementChild),"
+        "  headerOrder: !!(listing && link && profile && "
+        "children.indexOf(listing) < children.indexOf(link) && "
+        "children.indexOf(link) < children.indexOf(profile)),"
         "  bottomLast: !!(lastBottom && lastBottom.hasAttribute('data-cart-link')),"
         "  badgeHidden: document.querySelector('.header__cart-link [data-cart-count]').hidden,"
         "};"
     )
-    check(layout["headerLast"], "cart link is the rightmost element of the header topbar")
+    check(layout["headerOrder"], "cart link is between New Listing and the profile control")
     check(layout["bottomLast"], "cart link is the rightmost bottom-nav item")
     check(layout["badgeHidden"], "cart badge is hidden while the cart is empty")
 
@@ -211,8 +217,9 @@ def test_settings_page(driver, base_url):
                     "settings-notifications-heading", "settings-privacy-heading",
                     "settings-general-heading"):
         check(driver.find_element(By.ID, section), f"settings section present: {section}")
-    check("unavailable" in driver.find_element(By.ID, "settings-account-heading").find_element(
-        By.XPATH, "following-sibling::p").text.lower(),
+    password_note = driver.find_element(By.ID, "settings-account-heading").find_element(
+        By.XPATH, "following-sibling::p").text.lower()
+    check("password changes are not available" in password_note or "unavailable" in password_note,
         "password change honestly marked unavailable")
 
     # Motion preference applies immediately and persists across reload
@@ -280,8 +287,15 @@ def test_homepage_cart_link_survives_rerenders(driver, base_url):
 
     def cart_links():
         return driver.execute_script(
+            "const actions = document.querySelector('.header__auth .auth-actions');"
+            "const listing = actions && actions.querySelector('.header__new-listing');"
+            "const cart = actions && actions.querySelector(':scope > [data-cart-link]');"
+            "const profile = actions && actions.querySelector('.user-menu__trigger');"
+            "const children = actions ? Array.from(actions.children) : [];"
             "return {"
-            "  topbar: !!document.querySelector('.header__topbar > [data-cart-link]'),"
+            "  headerOrder: !!(listing && cart && profile && "
+            "children.indexOf(listing) < children.indexOf(cart) && "
+            "children.indexOf(cart) < children.indexOf(profile)),"
             "  topbarCount: document.querySelectorAll('.header__topbar [data-cart-link]').length,"
             "  bottom: !!document.querySelector('.bottom-nav > [data-cart-link]'),"
             "  bottomLast: document.querySelector('.bottom-nav').lastElementChild"
@@ -290,7 +304,8 @@ def test_homepage_cart_link_survives_rerenders(driver, base_url):
             "};")
 
     links = cart_links()
-    check(links["topbar"] and links["topbarCount"] == 1, "homepage topbar has exactly one cart link (right side)")
+    check(links["headerOrder"] and links["topbarCount"] == 1,
+          "homepage cart is between New Listing and the profile control")
     check(links["bottom"] and links["bottomLast"] and links["bottomCount"] == 1,
           "homepage bottom nav has exactly one cart link as the last item")
 
@@ -305,7 +320,7 @@ def test_homepage_cart_link_survives_rerenders(driver, base_url):
         "el.dispatchEvent(new Event('input', {bubbles: true}));", search)
 
     links = cart_links()
-    check(links["topbar"] and links["topbarCount"] == 1 and links["bottom"] and links["bottomCount"] == 1,
+    check(links["headerOrder"] and links["topbarCount"] == 1 and links["bottom"] and links["bottomCount"] == 1,
           "cart link still present exactly once (topbar + bottom nav) after React re-renders")
 
     # Add to cart from a homepage card: badge must update live and the link must stay
@@ -316,7 +331,7 @@ def test_homepage_cart_link_survives_rerenders(driver, base_url):
     driver.execute_script("arguments[0].click();", card_btn)
     wait_for(driver, lambda current: badge_count(current) == before + 1)
     links = cart_links()
-    check(links["topbar"] and links["topbarCount"] == 1 and links["bottom"] and links["bottomCount"] == 1,
+    check(links["headerOrder"] and links["topbarCount"] == 1 and links["bottom"] and links["bottomCount"] == 1,
           "cart link still present exactly once after cart:changed re-render")
     check(badge_count(driver) == before + 1,
           f"homepage badge updates live on add-to-cart ({before} -> {before + 1})")

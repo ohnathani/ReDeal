@@ -7,7 +7,8 @@ import { $, $$, createElement, escapeHtml } from '../utils/dom.js';
 import { onReady, delegate } from '../utils/events.js';
 import { categories, conditions, getCategoryName, getConditionName } from '../data/categories.js';
 import { products as allProducts } from '../data/products.js';
-import { addCreatedProduct, getCreatedProducts, getNextId } from '../data/storage.js';
+import { createRemoteListing } from '../data/listings.js';
+import { addCreatedProduct, getNextId } from '../data/storage.js';
 import { getCurrentUser } from '../data/auth.js';
 import { alert as showAlert, confirm as showConfirm } from '../components/Modal.js';
 import { requireAuth } from '../utils/auth-guard.js';
@@ -19,9 +20,9 @@ let currentUser = null;
 /**
  * Initialize the create listing page
  */
-function init() {
+async function init() {
   // Require authentication
-  currentUser = requireAuth({ redirectTo: 'create-listing.html' });
+  currentUser = await requireAuth({ redirectTo: 'create-listing.html' });
   if (!currentUser) {
     // Redirect handled by requireAuth
     return;
@@ -323,11 +324,13 @@ function setupSubmission() {
     }
 
     try {
-      // Build product object
-      const product = buildProductObject();
-
-      // Save to localStorage
-      addCreatedProduct(product);
+      let product;
+      if (currentUser.isDemo) {
+        product = buildProductObject();
+        addCreatedProduct(product);
+      } else {
+        product = await createRemoteListing(getListingValues());
+      }
 
       // Redirect to product detail page
       formDirty = false; // Prevent beforeunload warning
@@ -336,7 +339,7 @@ function setupSubmission() {
       console.error('Failed to create listing:', error);
       await showAlert({
         title: 'Error',
-        message: 'Failed to create listing. Please try again.',
+        message: error.message || 'Failed to create listing. Please try again.',
       });
       isSubmitting = false;
       if (submitBtn) {
@@ -352,13 +355,7 @@ function setupSubmission() {
  * Build product object from form data
  */
 function buildProductObject() {
-  const title = getFieldValue('title').trim();
-  const price = Number(getFieldValue('price'));
-  const category = getFieldValue('category');
-  const condition = getFieldValue('condition');
-  const description = getFieldValue('description').trim();
-  const location = getFieldValue('location').trim() || 'Philippines';
-  const imageUrl = getFieldValue('imageUrl').trim() || 'assets/images/placeholder.svg';
+  const { title, price, category, condition, description, location, imageUrl } = getListingValues();
 
   // Generate next ID using storage.getNextId with merged products array
   const nextId = getNextId(allProducts);
@@ -386,6 +383,18 @@ function buildProductObject() {
     createdAt: new Date().toISOString(),
     description,
     defects: [],
+  };
+}
+
+function getListingValues() {
+  return {
+    title: getFieldValue('title').trim(),
+    price: Number(getFieldValue('price')),
+    category: getFieldValue('category'),
+    condition: getFieldValue('condition'),
+    description: getFieldValue('description').trim(),
+    location: getFieldValue('location').trim() || 'Philippines',
+    imageUrl: getFieldValue('imageUrl').trim() || 'assets/images/placeholder.svg',
   };
 }
 
@@ -429,4 +438,12 @@ function setupBeforeUnload() {
 }
 
 // Initialize on DOM ready
-onReady(init);
+onReady(() => {
+  init().catch(async (error) => {
+    console.error('Could not initialize listing creation:', error);
+    await showAlert({
+      title: 'Unable to Create Listing',
+      message: error.message || 'Please try again.',
+    });
+  });
+});

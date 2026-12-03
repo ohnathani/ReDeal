@@ -4,6 +4,8 @@
  */
 
 import { getCurrentUser } from '../data/auth.js';
+import { getSupabaseClient, isSupabaseConfigured } from '../data/supabase.js';
+import { reportSyncError } from '../data/sync.js';
 
 const BASE_STORAGE_KEY = 'redeal_favorites';
 
@@ -87,12 +89,45 @@ export function toggleFavorite(id, userId) {
 
   setFavorites(favorites, userId);
 
+  const user = getCurrentUser();
+  if (user && !user.isDemo && isSupabaseConfigured) {
+    const sync = newState
+      ? getSupabaseClient().from('favorites').upsert(
+        { user_id: user.id, product_id: String(id) },
+        { onConflict: 'user_id,product_id' },
+      )
+      : getSupabaseClient().from('favorites')
+        .delete()
+        .eq('user_id', user.id)
+        .eq('product_id', String(id));
+    sync.then(({ error }) => {
+      if (error) throw new Error(error.message);
+    }).catch((error) => reportSyncError('Favorite', error));
+  }
+
   // Dispatch custom event for UI updates (includes userId for cross-tab sync)
   window.dispatchEvent(new CustomEvent('favorites:changed', {
     detail: { id, isFavorite: newState, userId }
   }));
 
   return newState;
+}
+
+export async function hydrateFavorites(userId) {
+  if (!isSupabaseConfigured) return getFavorites(userId);
+
+  const { data, error } = await getSupabaseClient()
+    .from('favorites')
+    .select('product_id')
+    .eq('user_id', userId);
+  if (error) throw new Error(`Could not load favorites: ${error.message}`);
+
+  const favorites = new Set(data.map((row) => row.product_id));
+  setFavorites(favorites, userId);
+  window.dispatchEvent(new CustomEvent('favorites:changed', {
+    detail: { userId, hydrated: true },
+  }));
+  return favorites;
 }
 
 /**

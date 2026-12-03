@@ -6,6 +6,7 @@
 import { $, $$, createElement } from '../utils/dom.js';
 import { onReady, delegate, trapFocus } from '../utils/events.js';
 import { logout, isDemoUser, getCurrentUser } from '../data/auth.js';
+import { showToast } from '../utils/toast.js';
 
 let currentMenu = null;
 
@@ -207,13 +208,16 @@ export function createUserMenu({ trigger }) {
     if (action === 'logout') {
       e.preventDefault();
       close();
-      handleLogout();
+      handleLogout().catch((error) => {
+        console.error('Failed to log out:', error);
+        showToast(error.message || 'Could not log out. Please try again.');
+      });
     }
     // Links (My Listings, Favorites, Settings) navigate normally
   }
 
-  function handleLogout() {
-    logout();
+  async function handleLogout() {
+    await logout();
     // auth:logout event will trigger header update
     window.location.href = 'index.html';
   }

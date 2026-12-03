@@ -143,22 +143,50 @@ def test_unauthenticated_redirects(driver, base_url):
     driver.execute_script("sessionStorage.clear();")
 
 
+def test_legacy_account_migration(driver, base_url):
+    driver.get(base_url + "login.html")
+    driver.execute_script(
+        "localStorage.clear(); sessionStorage.clear();"
+        "localStorage.setItem('redeal_users', JSON.stringify(["
+        "{id: 'legacy-user', email: 'legacy@example.com', name: 'Legacy User', password: 'old-password'}"
+        "]));"
+        "localStorage.setItem('redeal_session', JSON.stringify({userId: 'legacy-user'}));"
+        "localStorage.setItem('redeal_user', JSON.stringify({id: 'legacy-user', name: 'Legacy User'}));"
+    )
+    driver.get(base_url + "index.html")
+    wait_for(driver, lambda current: current.execute_script(
+        "return localStorage.getItem('redeal_legacy_profiles') !== null;"
+    ))
+    result = driver.execute_script(
+        "const profiles = JSON.parse(localStorage.getItem('redeal_legacy_profiles') || '[]');"
+        "return {"
+        "  profiles, usersRemoved: localStorage.getItem('redeal_users') === null,"
+        "  sessionRemoved: localStorage.getItem('redeal_session') === null,"
+        "  signedOut: localStorage.getItem('redeal_user') === null,"
+        "  hasNotice: !!document.querySelector('.toast')"
+        "};"
+    )
+    check(
+        len(result["profiles"]) == 1
+        and result["profiles"][0]["email"] == "legacy@example.com"
+        and "password" not in result["profiles"][0],
+        "legacy profile details are preserved without the old password",
+    )
+    check(result["usersRemoved"] and result["sessionRemoved"] and result["signedOut"],
+          "old local credentials and session are removed")
+    check(result["hasNotice"], "legacy-account migration is announced to the user")
+
+
 def test_signup_and_profile(driver, base_url):
-    email = f"redeal-test-{time.time_ns()}@example.com"
-    password = "ReDeal-test-123!"
     driver.get(base_url + "signup.html")
     wait_for(driver, EC.visibility_of_element_located((By.ID, "signup-form")))
-    driver.find_element(By.ID, "name").send_keys("Selenium Tester")
-    driver.find_element(By.ID, "email").send_keys(email)
-    driver.find_element(By.ID, "password").send_keys(password)
-    driver.find_element(By.ID, "confirm-password").send_keys(password)
-    driver.find_element(By.ID, "terms").click()
-    submit = driver.find_element(By.ID, "submit-btn")
-    wait_for(driver, lambda _current: submit.is_enabled())
-    submit.click()
+    check(True, "signup page renders while Supabase credentials remain optional")
+
+    driver.get(base_url + "login.html")
+    wait_for(driver, EC.element_to_be_clickable((By.ID, "demo-bypass-btn"))).click()
     wait_for(driver, lambda current: "index.html" in current.current_url)
     wait_for(driver, EC.visibility_of_element_located((By.CSS_SELECTOR, ".user-menu__trigger")))
-    check(True, "valid signup creates a session and returns to the homepage")
+    check(True, "guest login establishes a session and returns to the homepage")
 
     driver.get(base_url + "profile.html")
     wait_for(driver, EC.visibility_of_element_located((By.ID, "profile-content")))
@@ -170,8 +198,7 @@ def test_signup_and_profile(driver, base_url):
     wait_for(driver, lambda current: current.find_element(
         By.ID, "settings-profile-success"
     ).text == "Profile updated")
-    check(True, "profile changes save and show confirmation")
-    return email, password
+    check(True, "profile changes save for the guest session and show confirmation")
 
 
 def test_requests(driver, base_url):
@@ -317,7 +344,7 @@ def test_marketplace(driver, base_url):
     )
 
 
-def test_login(driver, base_url, email, password):
+def test_login(driver, base_url):
     driver.get(base_url + "profile.html")
     wait_for(driver, EC.visibility_of_element_located((By.ID, "profile-content")))
     click_in_viewport(driver, driver.find_element(By.ID, "logout-btn"))
@@ -327,14 +354,10 @@ def test_login(driver, base_url, email, password):
     ).click()
     wait_for(driver, lambda current: "index.html" in current.current_url)
     driver.get(base_url + "login.html")
-    driver.find_element(By.ID, "email").send_keys(email)
-    driver.find_element(By.ID, "password").send_keys(password)
-    submit = driver.find_element(By.ID, "submit-btn")
-    wait_for(driver, lambda _current: submit.is_enabled())
-    submit.click()
+    wait_for(driver, EC.element_to_be_clickable((By.ID, "demo-bypass-btn"))).click()
     wait_for(driver, lambda current: "index.html" in current.current_url)
     wait_for(driver, EC.visibility_of_element_located((By.CSS_SELECTOR, ".user-menu__trigger")))
-    check(True, "logout clears the session and login restores the registered account")
+    check(True, "logout clears the session and guest login starts a new session")
 
 
 def test_responsive_routes(driver, base_url):
@@ -385,13 +408,14 @@ def main():
             wait_for(driver, EC.visibility_of_element_located((By.CSS_SELECTOR, ".hero")))
             check(True, "React homepage renders")
             test_unauthenticated_redirects(driver, base_url)
-            email, password = test_signup_and_profile(driver, base_url)
+            test_legacy_account_migration(driver, base_url)
+            test_signup_and_profile(driver, base_url)
             test_requests(driver, base_url)
             product_url = test_create_listing(driver, base_url)
             test_product_actions(driver, base_url, product_url)
             test_messages(driver, base_url)
             test_marketplace(driver, base_url)
-            test_login(driver, base_url, email, password)
+            test_login(driver, base_url)
             test_responsive_routes(driver, base_url)
             test_browser_errors(driver)
             print(f"All multi-page smoke checks passed in {args.browser.title()}.")

@@ -321,6 +321,17 @@ export const seedProducts = [
 const createdProducts = getCreatedProducts();
 export const products = [...createdProducts, ...seedProducts];
 
+export function mergeRemoteProducts(remoteProducts) {
+  const remoteIds = new Set(remoteProducts.map(product => String(product.id)));
+  const existingProducts = products.filter(product => !remoteIds.has(String(product.id)));
+  products.splice(0, products.length, ...remoteProducts, ...existingProducts);
+}
+
+export function parseProductPrice(price) {
+  const match = String(price ?? '').match(/[\d,]+(?:\.\d+)?/);
+  return match ? Number(match[0].replace(/,/g, '')) : 0;
+}
+
 /**
  * Get a single product by ID
  * @param {string} id - Product ID

@@ -14,11 +14,11 @@ let isSubmitting = false;
 /**
  * Initialize the signup page
  */
-function init() {
+async function init() {
   // Already authenticated? Bounce to the redirect target (or home)
   const pendingRedirect = getRedirectUrl();
   if (pendingRedirect) clearRedirectUrl();
-  redirectIfAuthenticated(pendingRedirect || 'index.html');
+  await redirectIfAuthenticated(pendingRedirect || 'index.html');
 
   setupValidation();
   setupSubmission();
@@ -300,7 +300,17 @@ function setupSubmission() {
       const email = $('#email').value.trim();
       const password = $('#password').value;
 
-      const { user } = registerUser({ name, email, password });
+      const result = await registerUser({ name, email, password });
+      if (result.confirmationRequired) {
+        setSubmittingState(false);
+        isSubmitting = false;
+        updateSubmitButton();
+        await alert({
+          title: 'Check Your Email',
+          message: 'Confirm your email using the link we sent you, then log in to continue.',
+        });
+        return;
+      }
 
       // Success - redirect
       const redirectUrl = getRedirectUrl();

@@ -1,5 +1,5 @@
 /**
- * ReDeal — Shopping Cart (localStorage prototype)
+ * ReDeal — Account-synced shopping cart with a local browser cache
  *
  * Stores product IDs only — never full product records. Prices are always
  * recalculated from the current catalog, so stale stored totals are impossible.
@@ -11,13 +11,22 @@
 
 import { getProduct } from './products.js';
 import { createElement } from '../utils/dom.js';
+import { getCurrentUser } from './auth.js';
+import { getSupabaseClient, isSupabaseConfigured } from './supabase.js';
+import { reportSyncError } from './sync.js';
 
 const CART_KEY = 'redeal_cart';
 
+function getStorageKey(userId) {
+  const user = getCurrentUser();
+  const id = userId || (user && !user.isDemo ? user.id : null);
+  return id ? `${CART_KEY}_${id}` : CART_KEY;
+}
+
 /** Read + validate stored IDs: strings only, trimmed, deduped, order preserved */
-function readIds() {
+function readIds(userId) {
   try {
-    const raw = localStorage.getItem(CART_KEY);
+    const raw = localStorage.getItem(getStorageKey(userId));
     const parsed = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(parsed)) return [];
     const seen = new Set();
@@ -35,16 +44,43 @@ function readIds() {
   }
 }
 
-function writeIds(ids) {
+function writeIds(ids, userId) {
   try {
-    localStorage.setItem(CART_KEY, JSON.stringify(ids));
-  } catch {
-    // Storage full or blocked — the in-memory cart still works for this page view
+    localStorage.setItem(getStorageKey(userId), JSON.stringify(ids));
+  } catch (error) {
+    console.error('Could not save cart locally:', error);
+    throw new Error('Could not save your cart in this browser.');
   }
 }
 
 function emitChanged() {
-  window.dispatchEvent(new CustomEvent('cart:changed', { detail: { count: getCartCount() } }));
+  window.dispatchEvent(new CustomEvent('cart:changed', {
+    detail: { count: getCartCount(), ids: getCartIds() },
+  }));
+}
+
+function persistRemoteCart({ add = [], remove = [], clear = false }, user) {
+  if (!user || user.isDemo || !isSupabaseConfigured) return;
+  const supabase = getSupabaseClient();
+  const operations = [];
+  if (add.length) {
+    operations.push(supabase.from('cart_items').upsert(
+      add.map((productId) => ({ user_id: user.id, product_id: productId })),
+      { onConflict: 'user_id,product_id' },
+    ));
+  }
+  if (clear) {
+    operations.push(supabase.from('cart_items').delete().eq('user_id', user.id));
+  } else if (remove.length) {
+    operations.push(supabase.from('cart_items')
+      .delete()
+      .eq('user_id', user.id)
+      .in('product_id', remove));
+  }
+  Promise.all(operations).then((results) => {
+    const failed = results.find(({ error }) => error);
+    if (failed) throw new Error(failed.error.message);
+  }).catch((error) => reportSyncError('Cart', error));
 }
 
 /** @returns {string[]} product IDs currently in the cart */
@@ -76,6 +112,7 @@ export function addToCart(id) {
   if (ids.includes(key)) return { added: false, count: ids.length };
   ids.push(key);
   writeIds(ids);
+  persistRemoteCart({ add: [key] }, getCurrentUser());
   emitChanged();
   return { added: true, count: ids.length };
 }
@@ -86,17 +123,34 @@ export function addToCart(id) {
  */
 export function removeFromCart(id) {
   const key = String(id);
-  const ids = readIds().filter((x) => x !== key);
+  const previous = readIds();
+  const ids = previous.filter((x) => x !== key);
   writeIds(ids);
+  persistRemoteCart({ remove: previous.includes(key) ? [key] : [] }, getCurrentUser());
   emitChanged();
   return { removed: true, count: ids.length };
 }
 
 export function clearCart() {
   writeIds([]);
+  persistRemoteCart({ clear: true }, getCurrentUser());
   emitChanged();
 }
 
+export async function hydrateCart(userId) {
+  if (!isSupabaseConfigured) return readIds(userId);
+  const { data, error } = await getSupabaseClient()
+    .from('cart_items')
+    .select('product_id')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: true });
+  if (error) throw new Error(`Could not load your cart: ${error.message}`);
+
+  const ids = data.map((row) => row.product_id);
+  writeIds(ids, userId);
+  emitChanged();
+  return ids;
+}
 /**
  * A listing is purchasable only if it still exists in the catalog and is not
  * marked sold/unavailable/removed.
@@ -159,8 +213,7 @@ function updateBadges() {
 function injectCartLinks() {
   const isCartPage = /(^|\/)cart\.html$/.test(window.location.pathname);
 
-  // Desktop header: cart icon pinned to the far right of the topbar,
-  // after the auth area (survives renderAuthSection, which only clears .header__auth)
+  // Desktop header: cart icon belongs in the right-side auth/action cluster.
   const topbar = document.querySelector('.header__topbar');
   if (topbar && !topbar.querySelector('[data-cart-link]')) {
     const link = createElement('a', {
@@ -175,8 +228,17 @@ function injectCartLinks() {
       createElement('span', { class: 'nav-badge', 'data-cart-count': '', hidden: true }, '0'),
     ]);
     const auth = topbar.querySelector('.header__auth');
-    if (auth) auth.after(link);
-    else topbar.appendChild(link);
+    if (auth) {
+      const authActions = auth.querySelector('.auth-actions');
+      const profileTrigger = authActions?.querySelector('.user-menu__trigger');
+      if (authActions) {
+        authActions.insertBefore(link, profileTrigger ?? authActions.firstChild);
+      } else {
+        auth.appendChild(link);
+      }
+    } else {
+      topbar.appendChild(link);
+    }
   }
 
   // Mobile bottom nav: cart as the rightmost item
@@ -210,6 +272,6 @@ export function mountCartBadges() {
   window.addEventListener('cart:changed', updateBadges);
   // Cross-tab sync: storage fires only in OTHER tabs
   window.addEventListener('storage', (event) => {
-    if (event.key === CART_KEY) emitChanged();
+    if (event.key === getStorageKey()) emitChanged();
   });
 }

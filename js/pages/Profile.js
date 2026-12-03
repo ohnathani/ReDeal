@@ -7,26 +7,25 @@
 import { $, createElement } from '../utils/dom.js';
 import { onReady } from '../utils/events.js';
 import { requireAuth } from '../utils/auth-guard.js';
-import { getCurrentUser, getUsers, logout, updateUser } from '../data/auth.js';
-import { getCreatedProducts } from '../data/storage.js';
+import { getCurrentUser, logout, updateUser } from '../data/auth.js';
+import { fetchRemoteListings } from '../data/listings.js';
+import { mergeRemoteProducts } from '../data/products.js';
 import { getFavorites } from '../utils/favorites.js';
 import { products } from '../data/products.js';
 import { ProductCard } from '../components/Card.js';
-import { confirm } from '../components/Modal.js';
+import { alert, confirm } from '../components/Modal.js';
 import { initHeader, setCurrentPage } from '../components/Header.js';
 
-// Require authentication
-const user = requireAuth({ redirectTo: 'profile.html' });
-if (!user) {
-  // Redirect handled by requireAuth
-}
-
-let currentUser = user;
+let currentUser = null;
 
 /**
  * Initialize the profile page
  */
 async function init() {
+  currentUser = await requireAuth({ redirectTo: 'profile.html' });
+  if (!currentUser) return;
+  mergeRemoteProducts(await fetchRemoteListings());
+
   // Profile page initialized
 
   // Initialize header
@@ -152,7 +151,7 @@ function renderProfileOverview() {
  * Load and render profile statistics
  */
 function loadStats() {
-  const userProducts = getCreatedProducts().filter(p => p.sellerId === currentUser.id);
+  const userProducts = products.filter((product) => product.sellerId === currentUser.id);
   const favorites = getFavorites();
   const favoriteCount = products.filter(product => favorites.has(String(product.id))).length;
 
@@ -172,7 +171,7 @@ async function loadMyListings() {
 
   if (!grid) return;
 
-  const userProducts = getCreatedProducts().filter(p => p.sellerId === currentUser.id);
+  const userProducts = products.filter((product) => product.sellerId === currentUser.id);
   grid.replaceChildren();
 
   if (userProducts.length === 0) {
@@ -411,15 +410,6 @@ async function handleSaveProfile() {
     return;
   }
 
-  const usernameTaken = username && getUsers().some(user =>
-    user.id !== currentUser.id && String(user.username || '').toLowerCase() === username.toLowerCase());
-  if (usernameTaken) {
-    showProfileError(usernameInput, 'That username is already in use');
-    clearSettingsSuccess();
-    updateSettingsSaveButton();
-    return;
-  }
-
   if (bio.length > 160) {
     showProfileError(bioInput, 'Bio must be 160 characters or fewer');
     clearSettingsSuccess();
@@ -438,17 +428,18 @@ async function handleSaveProfile() {
   }
 
   try {
-    const updated = updateUser({ name, username, bio });
+    const updated = await updateUser({ name, username, bio });
     if (!updated) throw new Error('No authenticated user was updated');
 
     currentUser = updated;
     usernameInput.value = updated.username || '';
     renderProfileOverview();
-    window.dispatchEvent(new CustomEvent('auth:login', { detail: { user: updated } }));
     showSettingsSuccess();
   } catch (error) {
     console.error('Failed to save profile:', error);
-    showProfileError(nameInput, 'Failed to save changes. Please try again.');
+    showProfileError(error.code === '23505' ? usernameInput : nameInput, error.code === '23505'
+      ? 'That username is already in use'
+      : error.message || 'Failed to save changes. Please try again.');
   } finally {
     if (saveBtn) {
       saveBtn.textContent = 'Save Changes';
@@ -470,10 +461,26 @@ async function handleLogout() {
   });
 
   if (confirmed) {
-    logout();
-    window.location.href = 'index.html';
+    try {
+      await logout();
+      window.location.href = 'index.html';
+    } catch (error) {
+      console.error('Failed to log out:', error);
+      await alert({
+        title: 'Unable to Log Out',
+        message: error.message || 'Please try again.',
+      });
+    }
   }
 }
 
 // Initialize on DOM ready
-onReady(init);
+onReady(() => {
+  init().catch(async (error) => {
+    console.error('Could not initialize the profile page:', error);
+    await alert({
+      title: 'Profile Unavailable',
+      message: error.message || 'Please try again.',
+    });
+  });
+});

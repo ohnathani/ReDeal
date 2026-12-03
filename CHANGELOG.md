@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12-02 — Supabase accounts and listings foundation
+
+#### Added
+- **Supabase client and schema** — browser configuration via `.env.local` plus RLS-protected `profiles` and `listings` tables, profile creation trigger, and ownership policies
+- **Supabase authentication** — account creation, sign-in, session restoration, profile edits, and logout; existing local account passwords are removed during migration while non-password profile details are retained and users are notified
+- **Remote listings** — authenticated listing creation and active-listing reads on the homepage, marketplace, product detail, profile, and cart, while retaining sample catalog data
+- **Setup documentation** — project, migration, redirect URL, and environment variable instructions
+
+#### Limitations
+- Existing browser-only listings are not migrated to Supabase; checkout/payment processing and realtime message delivery remain unimplemented
+
+### 2026-12-03 — Supabase account data coverage
+
+#### Added
+- **User data tables and services** — migrations for favorites, cart items, requests, conversations, messages, and settings, with row-level security scoped to the owner or conversation participants
+- **Account data sync** — signed-in favorites, carts, and preferences sync to Supabase; requests and direct messages persist remotely, while guest/demo flows remain local
+- **Private profile access** — profile rows are owner-only; public listings and active requests expose only display-name snapshots
+
+#### Limitations
+- Database migration approval was denied, so the connected Supabase project still has no application tables; live auth, reads/writes, and RLS cannot work until the migrations are applied
+
+### 2026-12-02 — Header branding and favicon refresh
+
+#### Added
+- **ReDeal header wordmark** — cropped light/dark logo variants link to the homepage; the dark variant is prepared for the future dark theme
+- **Cube favicon and app icons** — replaced page and manifest icon references with the supplied cube artwork; favicon generator now reads the PNG source
+
 ### 2026-12-01 — Phase 11: Shopping cart & dedicated settings page (P4, see `IMPLEMENTATION_PLAN.md` / `IMPLEMENTATION_LOG.md`)
 
 #### Added
@@ -51,7 +78,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### Security
 - XSS via crafted listing image URL can no longer execute script; malicious URLs render as broken images only (browser-verified 2026-12-01)
-- **Known prototype limitation (unchanged)**: plaintext passwords in `localStorage`, fake credentials only — not deployable auth
 
 #### Verified (2026-12-01 final regression, P3-06)
 - `tools/test_site_smoke.py` 43/43 PASS · `tools/test_homepage_animations.py` 21/21 PASS · 9 routes × 6 widths (1440–360) anon + authed: zero h-overflow, 44×44px targets, one visible h1, skip link first, AA contrast — 32/32 · journey suites audit2–5 green · console SEVERE = 0

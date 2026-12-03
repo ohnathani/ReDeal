@@ -4,7 +4,7 @@ Frontend architecture documentation for the ReDeal project.
 
 ## Overview
 
-ReDeal is a static, multi-page frontend. The homepage has been migrated to React, while the other eight pages still use their existing vanilla JavaScript controllers. Vite serves the development app and builds all page entries for static hosting. There is no backend or database.
+ReDeal is a multi-page frontend. The homepage has been migrated to React, while the other pages use vanilla JavaScript controllers. Vite builds the frontend for static hosting; Supabase Auth and row-level-security-protected tables persist account and marketplace data. Browser storage is used as a cache and for guest/demo sessions.
 
 ## Design System (Electric Violet)
 
@@ -466,6 +466,16 @@ export function onReady(fn) {
 
 ## Data Flow & State Management
 
+### Supabase-backed accounts and marketplace data
+
+- `js/data/supabase.js` creates the browser client from `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`; no service-role key belongs in frontend configuration.
+- Supabase Auth owns `auth.users`; the app does not create its own password/auth table. `profiles` is private to its owner. Listings and active requests expose only their seller/author display-name snapshots, not profile rows.
+- `supabase/migrations/20261202193000_profiles_and_listings.sql` defines profiles, listings, triggers, and RLS. `20261203010000_user_data.sql` adds owner-only favorites, cart items, preferences, plus participant-scoped requests, conversations, and messages.
+- `js/data/auth.js` delegates registration, login, session restore, profile updates, and logout to Supabase Auth and `profiles`.
+- `js/data/listings.js`, `js/data/requests.js`, and `js/data/messages.js` read/write the corresponding Supabase data for signed-in accounts. UI failures are surfaced; guest/demo flows retain their local prototype behavior.
+- `js/utils/favorites.js`, `js/data/cart.js`, and `js/data/settings.js` keep local caches for immediate rendering while syncing signed-in user state to Supabase.
+- Existing local accounts are not imported as authenticated accounts. First startup removes their stored passwords, keeps non-password profile details in `redeal_legacy_profiles`, and informs the user to create a new online account. Local listings are not uploaded.
+
 ### Simple State Pattern
 
 ```js
@@ -518,10 +528,13 @@ export async function fetchJson(url, options = {}) {
 ```
 assets/
 ├── images/
+│   ├── redeal-logo-light.png / redeal-logo-dark.png
+│   ├── favicon.png / apple-touch-icon.png
+│   ├── icon-192.png / icon-512.png
 │   ├── products/          # 15 local real photos for seed products (see IMAGE_SOURCES.md)
 │   ├── categories/        # 6 local real photos for homepage category chips (see IMAGE_SOURCES.md)
 │   └── placeholder.svg    # Local fallback image (no external requests at runtime)
-├── favicon.svg / apple-touch-icon.svg / manifest icons
+├── manifest.json
 ├── fonts/
 │   └── (woff2 files if self-hosting)
 └── icons/
@@ -599,7 +612,8 @@ vite.config.js     → all nine production HTML inputs
 - **CSP headers** when deployed (configure on server)
 - **HTTPS only** in production
 - **No inline scripts** — CSP friendly
-- **Prototype limitation (honest)**: authentication stores plaintext passwords in `localStorage` with fake credentials only — this is a coursework prototype, not deployable auth. Do not add real accounts or claim hashing.
+- **Backend setup required**: signed-in account features require a configured Supabase project and both migrations applied. The publishable/anon key is intended for browser use; never include a service-role key in the client.
+- **Prototype limitation (honest)**: checkout/payment processing, realtime message delivery, reviews, and image uploads are not implemented. Guest/demo data remains browser-local.
 
 ---
 

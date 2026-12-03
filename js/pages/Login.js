@@ -14,11 +14,11 @@ let isSubmitting = false;
 /**
  * Initialize the login page
  */
-function init() {
+async function init() {
   // Already authenticated? Bounce to the redirect target (or home)
   const pendingRedirect = getRedirectUrl();
   if (pendingRedirect) clearRedirectUrl();
-  redirectIfAuthenticated(pendingRedirect || 'index.html');
+  await redirectIfAuthenticated(pendingRedirect || 'index.html');
 
   setupValidation();
   setupSubmission();
@@ -190,7 +190,7 @@ function setupSubmission() {
       const password = $('#password').value;
       const rememberMe = $('#remember-me')?.checked ?? false;
 
-      const { user } = loginUser({ email, password, rememberMe });
+      await loginUser({ email, password, rememberMe });
 
       // Success - redirect
       const redirectUrl = getRedirectUrl();
@@ -329,7 +329,7 @@ function setupForgotPassword() {
 
     await alert({
       title: 'Reset Password',
-      message: 'Password reset is not available in this prototype. Please use the "Continue as Guest" button or try a different password.',
+      message: 'Password reset has not been set up yet. Please contact the site administrator if you need help accessing your account.',
     });
   });
 }

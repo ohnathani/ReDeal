@@ -5,9 +5,11 @@
 
 import { $, $$, createElement, escapeHtml } from '../utils/dom.js';
 import { onReady, delegate, debounce } from '../utils/events.js';
-import { products, getProducts } from '../data/products.js';
+import { products, getProducts, mergeRemoteProducts } from '../data/products.js';
+import { fetchRemoteListings } from '../data/listings.js';
 import { categories, conditions, sortOptions, getCategoryName, getConditionName, getSortName } from '../data/categories.js';
 import { ProductCard } from '../components/Card.js';
+import { alert } from '../components/Modal.js';
 import { getFavorites, initProductFavorites } from '../utils/favorites.js';
 import { initHeader, setCurrentPage } from '../components/Header.js';
 import { restoreSession } from '../data/auth.js';
@@ -331,12 +333,21 @@ function setupFilters() {
 /**
  * Initialize the marketplace page
  */
-function init() {
+async function init() {
 
-  // Restore session and init header
-  const user = restoreSession();
+  await restoreSession();
   initHeader({});
   setCurrentPage('marketplace');
+
+  try {
+    mergeRemoteProducts(await fetchRemoteListings());
+  } catch (error) {
+    console.error('Could not load online listings:', error);
+    await alert({
+      title: 'Online Listings Unavailable',
+      message: `${error.message} Showing the sample listings instead.`,
+    });
+  }
 
   // Listen for auth changes
   window.addEventListener('auth:login', () => {
@@ -363,4 +374,12 @@ function init() {
   renderProducts();
 }
 
-onReady(init);
+onReady(() => {
+  init().catch(async (error) => {
+    console.error('Could not initialize the marketplace:', error);
+    await alert({
+      title: 'Marketplace Unavailable',
+      message: error.message || 'Please try again.',
+    });
+  });
+});
