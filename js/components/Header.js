@@ -8,12 +8,18 @@ import { onReady } from '../utils/events.js';
 import { getCurrentUser, restoreSession, logout, isDemoUser, consumeLegacyMigrationNotice } from '../data/auth.js';
 import { mountCartBadges } from '../data/cart.js';
 import { applySettings } from '../data/settings.js';
+import '../utils/page-reveal.js';
 import { initUserMenu } from './UserMenu.js';
+import { mountMessageDock } from './MessageDock.js';
 import { showToast } from '../utils/toast.js';
 
+const MESSAGE_DOCK_EXCLUDED_PAGES = new Set(['login', 'signup', 'legal', 'messages']);
+const AUTH_PRESENTATION_NOT_RENDERED = Symbol('not-rendered');
 let headerElement = null;
 let userMenuController = null;
+let messageDockController = null;
 let initialized = false;
+let renderedAuthPresentation = AUTH_PRESENTATION_NOT_RENDERED;
 
 /**
  * Initialize header component
@@ -40,6 +46,7 @@ export function initHeader({ container } = {}) {
   // Apply persisted settings (motion preference) and mount the cart nav badge
   applySettings();
   mountCartBadges();
+  renderMessageDock(user);
 
   // Wire the header search box on pages that don't handle it themselves
   // (marketplace/messages/requests use their own ids and handlers)
@@ -91,11 +98,28 @@ export function initHeader({ container } = {}) {
 function handleAuthChange(event) {
   const user = event.detail?.user ?? getCurrentUser();
   renderAuthSection(user);
+  mountCartBadges();
+  renderMessageDock(user);
 
   if (user) {
     initUserMenuComponent();
   } else {
     destroyUserMenu();
+  }
+}
+
+function renderMessageDock(user) {
+  const page = window.location.pathname.split('/').pop().replace(/\.html$/, '');
+  if (MESSAGE_DOCK_EXCLUDED_PAGES.has(page)) {
+    messageDockController?.destroy();
+    messageDockController = null;
+    return;
+  }
+
+  if (!messageDockController) {
+    messageDockController = mountMessageDock(user);
+  } else {
+    messageDockController.setUser(user);
   }
 }
 
@@ -106,6 +130,30 @@ function handleAuthChange(event) {
 function renderAuthSection(user) {
   const authContainer = headerElement?.querySelector('.header__auth');
   if (!authContainer) return;
+
+  const nextPresentation = user
+    ? { id: user.id, name: user.name, initials: user.initials, isDemo: Boolean(user.isDemo) }
+    : null;
+  const samePresentation = renderedAuthPresentation === null
+    ? nextPresentation === null
+    : renderedAuthPresentation !== AUTH_PRESENTATION_NOT_RENDERED
+      && nextPresentation !== null
+      && renderedAuthPresentation.id === nextPresentation.id
+      && renderedAuthPresentation.name === nextPresentation.name
+      && renderedAuthPresentation.initials === nextPresentation.initials
+      && renderedAuthPresentation.isDemo === nextPresentation.isDemo;
+  if (samePresentation) return;
+
+  const bootstrapActions = authContainer.querySelector('[data-auth-bootstrap]');
+  if (user && bootstrapActions) {
+    const trigger = bootstrapActions.querySelector('[data-user-menu-trigger]');
+    const avatar = trigger?.querySelector('.avatar');
+    if (trigger) trigger.setAttribute('aria-label', `Account menu for ${escapeHtml(user.name)}`);
+    if (avatar) avatar.textContent = user.initials;
+    bootstrapActions.removeAttribute('data-auth-bootstrap');
+    renderedAuthPresentation = nextPresentation;
+    return;
+  }
 
   if (user) {
     // Authenticated state
@@ -147,6 +195,8 @@ function renderAuthSection(user) {
 
     authContainer.appendChild(authActions);
   }
+
+  renderedAuthPresentation = nextPresentation;
 }
 
 /**
@@ -198,5 +248,7 @@ export function destroyHeader() {
   window.removeEventListener('auth:logout', handleAuthChange);
   window.removeEventListener('auth:restore', handleAuthChange);
   destroyUserMenu();
+  messageDockController?.destroy();
+  messageDockController = null;
   headerElement = null;
 }

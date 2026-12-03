@@ -18,12 +18,16 @@ let currentUser = null;
 
 async function init() {
   currentUser = await requireAuth({ redirectTo: 'settings.html' });
-  if (!currentUser) return;
+  if (!currentUser) {
+    $('#settings-loading').hidden = true;
+    return;
+  }
 
   initHeader({});
   setCurrentPage('settings');
   document.title = 'Settings — ReDeal';
 
+  $('#settings-loading').hidden = true;
   $('#settings-content').hidden = false;
   renderAccount();
   syncControls();
@@ -73,6 +77,9 @@ function renderAccount() {
 function syncControls() {
   const settings = getSettings();
   $('#settings-motion').value = settings.motion === 'reduced' ? 'reduced' : 'full';
+  $('#settings-theme').value = ['light', 'dark', 'system'].includes(settings.theme)
+    ? settings.theme
+    : 'light';
   $('#notif-toasts').checked = settings.notifications.toasts !== false;
   $('#notif-messages').checked = settings.notifications.messages !== false;
 }
@@ -83,6 +90,12 @@ function wireControls() {
   delegate(document, '#settings-motion', 'change', (event, el) => {
     saveSettings({ motion: el.value === 'reduced' ? 'reduced' : 'full' });
     showToast(el.value === 'reduced' ? 'Reduced motion enabled' : 'Full motion enabled');
+  });
+
+  delegate(document, '#settings-theme', 'change', (event, el) => {
+    saveSettings({ theme: el.value });
+    const label = el.value === 'system' ? 'System theme enabled' : `${el.value} theme enabled`;
+    showToast(label);
   });
 
   delegate(document, '#notif-toasts', 'change', (event, el) => {

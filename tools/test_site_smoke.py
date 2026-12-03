@@ -12,6 +12,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from selenium import webdriver
+from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.support import expected_conditions as EC
@@ -32,7 +33,34 @@ ROUTES = (
     "cart.html",
     "messages.html",
     "requests.html",
+    "legal.html",
 )
+MESSAGE_DOCK_ROUTES = {
+    "index.html",
+    "marketplace.html",
+    "product.html",
+    "create-listing.html",
+    "profile.html",
+    "settings.html",
+    "cart.html",
+    "requests.html",
+}
+MESSAGE_DOCK_EXCLUDED_ROUTES = {
+    "login.html",
+    "signup.html",
+    "legal.html",
+    "messages.html",
+}
+AUTHENTICATED_HEADER_ROUTES = {
+    "marketplace.html",
+    "product.html",
+    "create-listing.html",
+    "profile.html",
+    "settings.html",
+    "cart.html",
+    "requests.html",
+    "messages.html",
+}
 PROTECTED_ROUTES = (
     "create-listing.html",
     "profile.html",
@@ -132,6 +160,68 @@ def test_build_outputs():
                if not (ROOT / "dist" / route.split("?")[0]).is_file()]
     check(not missing, "production build emits all HTML routes")
     check((ROOT / "dist" / "assets").is_dir(), "production build copies static assets")
+    check((ROOT / "dist" / "js" / "theme-bootstrap.js").is_file(),
+          "production build includes the early theme bootstrap")
+    missing_theme_bootstrap = [
+        route for route in ROUTES
+        if 'src="js/theme-bootstrap.js"' not in (ROOT / "dist" / route.split("?")[0]).read_text(encoding="utf-8")
+    ]
+    check(not missing_theme_bootstrap, "all routes load the theme before their styles")
+    missing_message_launchers = [
+        route for route in MESSAGE_DOCK_ROUTES
+        if 'id="message-dock-toggle"' not in (ROOT / "dist" / route).read_text(encoding="utf-8")
+    ]
+    check(
+        not missing_message_launchers,
+        "message launcher is present in page HTML before scripts initialize",
+    )
+    missing_header_actions = [
+        route for route in AUTHENTICATED_HEADER_ROUTES
+        if any(
+            marker not in (ROOT / "dist" / route).read_text(encoding="utf-8")
+            for marker in (
+                'header__new-listing"',
+                'data-cart-link',
+                'data-user-menu-trigger',
+            )
+        )
+    ]
+    check(
+        not missing_header_actions,
+        "authenticated header actions are present before page scripts initialize",
+    )
+    home_html = (ROOT / "dist" / "index.html").read_text(encoding="utf-8")
+    check(
+        all(marker in home_html for marker in (
+            'class="home-skeleton__header-actions"',
+            'header__new-listing',
+            'data-cart-link',
+            'href="profile.html"',
+        )),
+        "homepage startup header keeps its actions visible",
+    )
+    skeleton_routes = (
+        "index.html",
+        "marketplace.html",
+        "product.html",
+        "cart.html",
+        "messages.html",
+        "requests.html",
+        "profile.html",
+        "settings.html",
+    )
+    missing_skeletons = [
+        route for route in skeleton_routes
+        if "skeleton" not in (ROOT / "dist" / route).read_text(encoding="utf-8")
+    ]
+    check(not missing_skeletons, "data-heavy routes include initial skeleton placeholders")
+    component_styles = list((ROOT / "dist" / "assets").glob("components-*.css"))
+    skeleton_styles = "".join(path.read_text(encoding="utf-8") for path in component_styles)
+    check(
+        "skeleton-shimmer" in skeleton_styles
+        and "prefers-reduced-motion:reduce" in skeleton_styles.replace(" ", ""),
+        "skeleton shimmer styling respects reduced-motion preferences",
+    )
 
 
 def test_unauthenticated_redirects(driver, base_url):
@@ -140,7 +230,54 @@ def test_unauthenticated_redirects(driver, base_url):
         wait_for(driver, lambda current: "login.html" in current.current_url)
         query = parse_qs(urlparse(driver.current_url).query)
         check(query.get("redirect") == [route], f"{route} redirects to login with a return path")
+    for route, selector in (("login.html", "#login-form"), ("signup.html", "#signup-form")):
+        driver.get(base_url + route)
+        wait_for(driver, EC.presence_of_element_located((By.CSS_SELECTOR, selector)))
+        check(
+            not driver.find_elements(By.CSS_SELECTOR, '.header__nav-link[href="messages.html"] svg'),
+            f"top navigation Messages link has no icon on {route}",
+        )
+        check(
+            not driver.find_elements(By.ID, "message-dock-toggle"),
+            f"messages dock is excluded on {route}",
+        )
+    driver.get(base_url + "legal.html")
+    wait_for(driver, EC.presence_of_element_located((By.TAG_NAME, "main")))
+    check(
+        not driver.find_elements(By.ID, "message-dock-toggle"),
+        "messages dock is excluded on legal.html",
+    )
     driver.execute_script("sessionStorage.clear();")
+
+
+def test_page_reveal_animations(driver, base_url):
+    driver.execute_cdp_cmd(
+        "Page.addScriptToEvaluateOnNewDocument",
+        {"source": """
+          window.__pageRevealAnimations = [];
+          window.__pageRevealKeyframes = [];
+          const nativeAnimate = Element.prototype.animate;
+          Element.prototype.animate = function (...args) {
+            if (this.closest('main')) {
+              window.__pageRevealAnimations.push(this);
+              window.__pageRevealKeyframes.push(args[0]);
+            }
+            return nativeAnimate.apply(this, args);
+          };
+        """},
+    )
+    for route in ("marketplace.html", "signup.html", "legal.html"):
+        driver.get(base_url + route)
+        wait_for(driver, EC.presence_of_element_located((By.CSS_SELECTOR, "main > *")))
+        wait_for(driver, lambda current: current.execute_script(
+            "return window.__pageRevealAnimations.some(element => element.matches('main > *'));"
+        ))
+        check(True, f"page content entrance animation runs on {route}")
+        no_opacity_fades = driver.execute_script(
+            "return window.__pageRevealKeyframes.every(keyframes => "
+            "Array.isArray(keyframes) && keyframes.every(frame => !('opacity' in frame)));"
+        )
+        check(no_opacity_fades, f"page content stays visible during entrance on {route}")
 
 
 def test_legacy_account_migration(driver, base_url):
@@ -182,14 +319,220 @@ def test_signup_and_profile(driver, base_url):
     wait_for(driver, EC.visibility_of_element_located((By.ID, "signup-form")))
     check(True, "signup page renders while Supabase credentials remain optional")
 
+    for anchor, section_id in (
+        ("terms-of-service", "terms-of-service"),
+        ("privacy-policy", "privacy-policy"),
+    ):
+        driver.find_element(By.CSS_SELECTOR, f'a[href="legal.html#{anchor}"]').click()
+        wait_for(driver, lambda current: "legal.html" in current.current_url and
+                 current.find_elements(By.ID, section_id))
+        check(True, f"signup {anchor.replace('-', ' ')} link opens the matching policy")
+        driver.get(base_url + "signup.html")
+        wait_for(driver, EC.visibility_of_element_located((By.ID, "signup-form")))
+
+    consent_alignment = driver.execute_script(
+        "const checkbox = document.querySelector('#terms');"
+        "const copy = document.querySelector('.form-check__label-copy');"
+        "const links = [...document.querySelectorAll('.form-check__links .form-link')];"
+        "return {"
+        "  offset: Math.abs(checkbox.getBoundingClientRect().top - copy.getBoundingClientRect().top),"
+        "  linksMeetTarget: links.every(link => link.getBoundingClientRect().height >= 44)"
+        "};"
+    )
+    check(consent_alignment["offset"] <= 4,
+          "signup consent checkbox aligns with the first line of consent text")
+    check(consent_alignment["linksMeetTarget"],
+          "signup policy links retain 44px touch targets")
+
     driver.get(base_url + "login.html")
     wait_for(driver, EC.element_to_be_clickable((By.ID, "demo-bypass-btn"))).click()
     wait_for(driver, lambda current: "index.html" in current.current_url)
     wait_for(driver, EC.visibility_of_element_located((By.CSS_SELECTOR, ".user-menu__trigger")))
     check(True, "guest login establishes a session and returns to the homepage")
 
+    driver.get(base_url + "marketplace.html")
+    wait_for(driver, EC.presence_of_element_located(
+        (By.CSS_SELECTOR, ".header__topbar [data-cart-link]")))
+    driver.execute_script(
+        "const user = JSON.parse(localStorage.getItem('redeal_user'));"
+        "const authActions = document.querySelector('.header__auth .auth-actions');"
+        "window.dispatchEvent(new CustomEvent('auth:restore', {detail: {user}}));"
+        "window.__authActionsPreserved = authActions === document.querySelector('.header__auth .auth-actions');"
+    )
+    wait_for(driver, lambda current: current.execute_script(
+        "return document.querySelectorAll('.header__topbar [data-cart-link]').length === 1 "
+        "&& window.__authActionsPreserved;"
+    ))
+    check(True, "header stays intact when the restored auth state is unchanged")
+
+    driver.get(base_url + "index.html")
+    listing_button = wait_for(driver, EC.element_to_be_clickable((By.CSS_SELECTOR, ".fab")))
+    check(
+        listing_button.get_attribute("href").endswith("/create-listing.html")
+        and listing_button.get_attribute("aria-label") == "List an item",
+        "listing button leads to the listing form",
+    )
+    listing_motion = driver.execute_script(
+        "const animation = getComputedStyle(document.querySelector('.fab')).animationName;"
+        "return animation === 'none';"
+    )
+    check(listing_motion, "listing button stays visible without replaying an entrance animation")
+    listing_button.click()
+    wait_for(driver, lambda current: "create-listing.html" in current.current_url)
+    wait_for(driver, EC.visibility_of_element_located((By.ID, "create-listing-form")))
+    check(True, "listing button opens the item form")
+
+    driver.get(base_url + "index.html")
+    toggle = wait_for(driver, EC.element_to_be_clickable((By.ID, "message-dock-toggle")))
+    wait_for(driver, lambda current: current.execute_script(
+        "const button = document.querySelector('.fab');"
+        "return button && button.getAnimations().every(animation => animation.playState === 'finished');"
+    ))
+    placement = driver.execute_script(
+        "const plus = document.querySelector('.fab').getBoundingClientRect();"
+        "const chat = document.querySelector('#message-dock-toggle').getBoundingClientRect();"
+        "const plusStyle = getComputedStyle(document.querySelector('.fab'));"
+        "const chatStyle = getComputedStyle(document.querySelector('#message-dock-toggle'));"
+        "return {"
+        "  below: chat.top > plus.top,"
+        "  aligned: Math.abs(chat.right - plus.right) < 2,"
+        "  sameSize: Math.abs(chat.width - plus.width) < 1 && Math.abs(chat.height - plus.height) < 1,"
+        "  sameColor: chatStyle.backgroundColor === plusStyle.backgroundColor && chatStyle.color === plusStyle.color"
+        "};"
+    )
+    check(placement["below"] and placement["aligned"] and placement["sameSize"] and placement["sameColor"],
+          "messages launcher matches the listing button size, color, and alignment")
+    check(toggle.find_elements(By.CSS_SELECTOR, "svg"),
+          "floating messages button displays its icon")
+    icon = toggle.find_element(By.CSS_SELECTOR, "svg")
+    icon_markup = driver.execute_script(
+        "return {namespace: arguments[0].namespaceURI, viewBox: arguments[0].getAttribute('viewBox'), "
+        "pathNamespace: arguments[0].firstElementChild.namespaceURI};",
+        icon,
+    )
+    check(
+        icon_markup == {
+            "namespace": "http://www.w3.org/2000/svg",
+            "viewBox": "0 0 24 24",
+            "pathNamespace": "http://www.w3.org/2000/svg",
+        },
+        "floating messages icon uses valid SVG markup",
+    )
+    icon_color = driver.execute_script(
+        "return getComputedStyle(arguments[0]).stroke;", icon)
+    check(icon_color == "rgb(255, 255, 255)",
+          "floating messages icon is white")
+    ActionChains(driver).move_to_element(toggle).perform()
+    wait_for(driver, lambda current: current.execute_script(
+        "return getComputedStyle(document.querySelector('#message-dock-toggle'), '::after').opacity === '1';"
+    ))
+    tooltip = driver.execute_script(
+        "return getComputedStyle(document.querySelector('#message-dock-toggle'), '::after').content;"
+    )
+    check("Messages" in tooltip, "hovering the messages button shows its left-side tooltip")
+    toggle.click()
+    wait_for(driver, EC.presence_of_element_located(
+        (By.CSS_SELECTOR, ".message-dock__conversation")))
+    panel_motion = driver.execute_script(
+        "const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;"
+        "const animation = getComputedStyle(document.querySelector('.message-dock__panel')).animationName;"
+        "return reduced ? animation === 'none' : animation === 'message-dock-panel-enter';"
+    )
+    check(panel_motion, "messages popup animates unless reduced motion is requested")
+    conversations = driver.find_elements(By.CSS_SELECTOR, ".message-dock__conversation")
+    conversations[0].click()
+    chat_input = wait_for(driver, EC.visibility_of_element_located(
+        (By.CSS_SELECTOR, ".message-dock__input")))
+    window_motion = driver.execute_script(
+        "return getComputedStyle(document.querySelector('.message-dock__window')).animationName === 'none';"
+    )
+    check(window_motion, "mini-chat opens without a bounce animation")
+    chat_input.send_keys("Dock message smoke test")
+    driver.find_element(By.CSS_SELECTOR, ".message-dock__send").click()
+    wait_for(driver, EC.text_to_be_present_in_element(
+        (By.CSS_SELECTOR, ".message-dock__bubble--me:last-child p"),
+        "Dock message smoke test",
+    ))
+    driver.find_element(By.CSS_SELECTOR, ".message-dock__inbox-button").click()
+    wait_for(driver, EC.presence_of_element_located(
+        (By.CSS_SELECTOR, ".message-dock__conversation")))
+    driver.find_elements(By.CSS_SELECTOR, ".message-dock__conversation")[1].click()
+    wait_for(driver, lambda current: len(
+        current.find_elements(By.CSS_SELECTOR, ".message-dock__window")
+    ) == 2)
+    check(driver.execute_script(
+        "return [...document.querySelectorAll('.message-dock__window')].every(window => "
+        "getComputedStyle(window).animationName === 'none');"
+    ), "opening another chat does not bounce existing chat windows")
+    desktop_chat_gap = driver.execute_script(
+        "const chat = document.querySelector('.message-dock__window.is-active').getBoundingClientRect();"
+        "const controls = [document.querySelector('.fab'), document.querySelector('#message-dock-toggle')];"
+        "return Math.min(...controls.map(control => control.getBoundingClientRect().left - chat.right));"
+    )
+    check(desktop_chat_gap >= 15, "desktop chat tabs leave space beside the listing and messages buttons")
+    check(True, "messages dock opens and sends from separate conversation mini-chats")
+    wait_for(driver, lambda current: current.execute_script(
+        "const chat = document.querySelector('.message-dock__window.is-active');"
+        "return chat && chat.getAnimations().every(animation => animation.playState === 'finished');"
+    ))
+    driver.execute_cdp_cmd(
+        "Emulation.setDeviceMetricsOverride",
+        {"width": 390, "height": 844, "deviceScaleFactor": 1, "mobile": True},
+    )
+    mobile_layout = driver.execute_script(
+        "const navBox = document.querySelector('.bottom-nav').getBoundingClientRect();"
+        "const dock = document.querySelector('#message-dock-root');"
+        "const listingBox = document.querySelector('.fab').getBoundingClientRect();"
+        "const messagesLink = document.querySelector('.bottom-nav a[href=\"messages.html\"]');"
+        "const messagesBox = messagesLink?.getBoundingClientRect();"
+        "return {"
+        "  fits: document.documentElement.scrollWidth <= document.documentElement.clientWidth,"
+        "  dockHidden: getComputedStyle(dock).display === 'none',"
+        "  messagesLinkVisible: !!messagesBox && messagesBox.top >= navBox.top && messagesBox.bottom <= navBox.bottom,"
+        "  listingButtonVisible: listingBox.width > 0 && listingBox.bottom > 0"
+        "};"
+    )
+    check(mobile_layout["fits"] and mobile_layout["dockHidden"] and mobile_layout["messagesLinkVisible"]
+          and mobile_layout["listingButtonVisible"],
+          f"mobile hides the popup dock and keeps navigation available without overflow: {mobile_layout}")
+    driver.execute_cdp_cmd(
+        "Emulation.setDeviceMetricsOverride",
+        {"width": 844, "height": 390, "deviceScaleFactor": 1, "mobile": True},
+    )
+    driver.execute_cdp_cmd(
+        "Emulation.setTouchEmulationEnabled",
+        {"enabled": True, "maxTouchPoints": 1},
+    )
+    landscape_dock_hidden = driver.execute_script(
+        "return matchMedia('(hover: none) and (pointer: coarse)').matches "
+        "&& getComputedStyle(document.querySelector('#message-dock-root')).display === 'none';"
+    )
+    check(landscape_dock_hidden, "mobile landscape also hides the floating messages dock")
+    driver.execute_cdp_cmd(
+        "Emulation.setTouchEmulationEnabled",
+        {"enabled": False},
+    )
+    driver.execute_cdp_cmd(
+        "Emulation.setDeviceMetricsOverride",
+        {"width": 1425, "height": 900, "deviceScaleFactor": 1, "mobile": False},
+    )
+
     driver.get(base_url + "profile.html")
     wait_for(driver, EC.visibility_of_element_located((By.ID, "profile-content")))
+    check(
+        driver.find_element(By.ID, "profile-loading").get_attribute("hidden") is not None,
+        "profile skeleton clears when profile content is ready",
+    )
+    profile_section = driver.find_element(By.ID, "my-listings-section")
+    driver.execute_script(
+        "arguments[0].scrollIntoView({block: 'center', behavior: 'instant'});",
+        profile_section,
+    )
+    wait_for(driver, lambda current: current.execute_script(
+        "return (window.__pageRevealAnimations || []).some(element => "
+        "element.id === 'my-listings-section');"
+    ))
+    check(True, "profile sections animate when revealed from their initial hidden state")
     bio = driver.find_element(By.ID, "settings-bio")
     bio.send_keys("Selenium profile smoke test")
     save = driver.find_element(By.ID, "save-profile-btn")
@@ -204,6 +547,13 @@ def test_signup_and_profile(driver, base_url):
 def test_requests(driver, base_url):
     driver.get(base_url + "requests.html")
     wait_for(driver, EC.visibility_of_element_located((By.ID, "requests-list")))
+    wait_for(driver, lambda current: current.find_element(
+        By.ID, "requests-list"
+    ).get_attribute("aria-busy") == "false")
+    check(
+        not driver.find_elements(By.CSS_SELECTOR, "#requests-list .skeleton"),
+        "request skeletons clear after requests load",
+    )
     initial_count = len(driver.find_elements(By.CSS_SELECTOR, ".request-card"))
     check(initial_count >= 1, "requests page renders its seed requests")
 
@@ -268,6 +618,11 @@ def test_product_actions(driver, base_url, product_url):
     title = wait_for(driver, EC.visibility_of_element_located(
         (By.CSS_SELECTOR, ".product-info__title")
     ))
+    check(
+        driver.find_element(By.ID, "product-detail-container").get_attribute("aria-busy") == "false"
+        and not driver.find_elements(By.CSS_SELECTOR, "#product-detail-container .skeleton"),
+        "product skeleton clears after listing details load",
+    )
     check(bool(title.text), "product detail loads a valid catalog product")
 
     favorite = driver.find_element(By.CSS_SELECTOR, '[data-action="toggle-favorite"]')
@@ -289,8 +644,10 @@ def test_product_actions(driver, base_url, product_url):
     check(True, "valid offer completes with a confirmation")
 
     driver.get(product_url)
+    wait_for(driver, lambda current: current.find_element(
+        By.CSS_SELECTOR, ".product-info__title").text == "Selenium Test Notebook")
     check(
-        driver.find_element(By.CSS_SELECTOR, ".product-info__title").text == "Selenium Test Notebook",
+        True,
         "created listing remains available at its generated product URL",
     )
 
@@ -298,6 +655,14 @@ def test_product_actions(driver, base_url, product_url):
 def test_messages(driver, base_url):
     driver.get(base_url + "messages.html")
     wait_for(driver, EC.presence_of_element_located((By.CSS_SELECTOR, ".chat__item")))
+    wait_for(driver, lambda current: current.find_element(
+        By.ID, "conversation-list"
+    ).get_attribute("aria-busy") == "false")
+    check(
+        driver.find_element(By.ID, "conversation-list").get_attribute("aria-busy") == "false"
+        and not driver.find_elements(By.CSS_SELECTOR, "#conversation-list .skeleton"),
+        "conversation skeletons clear after messages load",
+    )
     initial = len(driver.find_elements(By.CSS_SELECTOR, ".chat__item"))
     check(initial > 0, "messages page renders seeded conversations")
 
@@ -322,6 +687,14 @@ def test_messages(driver, base_url):
 def test_marketplace(driver, base_url):
     driver.get(base_url + "marketplace.html")
     wait_for(driver, EC.presence_of_element_located((By.CSS_SELECTOR, "#listings-grid .product-card")))
+    wait_for(driver, lambda current: current.find_element(
+        By.ID, "listings-grid"
+    ).get_attribute("aria-busy") == "false")
+    check(
+        driver.find_element(By.ID, "listings-grid").get_attribute("aria-busy") == "false"
+        and not driver.find_elements(By.CSS_SELECTOR, "#listings-grid .skeleton"),
+        "listing skeletons clear after marketplace data loads",
+    )
     Select(driver.find_element(By.ID, "category-filter")).select_by_value("electronics")
     wait_for(driver, lambda current: all(
         card.text.split("•", 1)[0].strip().lower() == "electronics"
@@ -368,6 +741,71 @@ def test_responsive_routes(driver, base_url):
         else:
             wait_for(driver, EC.presence_of_element_located((By.TAG_NAME, "main")))
         route_label = route.split("?")[0]
+        current_route = urlparse(driver.current_url).path.rsplit("/", 1)[-1]
+        if current_route == "cart.html":
+            wait_for(driver, lambda current: current.find_element(
+                By.ID, "cart-container"
+            ).get_attribute("aria-busy") == "false")
+        if current_route == "settings.html":
+            wait_for(driver, EC.visibility_of_element_located((By.ID, "settings-content")))
+            check(
+                driver.find_element(By.ID, "settings-loading").get_attribute("hidden") is not None,
+                "settings skeleton clears when account settings are ready",
+            )
+            Select(driver.find_element(By.ID, "settings-theme")).select_by_value("dark")
+            wait_for(driver, lambda current: current.execute_script(
+                "return document.documentElement.dataset.theme === 'dark';"
+            ))
+            check(driver.execute_script(
+                "return getComputedStyle(document.documentElement).getPropertyValue('--color-background').trim() === '#14111B';"
+            ), "dark theme applies the dark design tokens")
+            driver.get(base_url + "marketplace.html")
+            wait_for(driver, EC.presence_of_all_elements_located((By.CSS_SELECTOR, ".product-card")))
+            check(
+                driver.execute_script("return document.documentElement.dataset.theme") == "dark",
+                "dark theme persists across page navigation",
+            )
+            driver.get(base_url + "settings.html")
+            wait_for(driver, EC.visibility_of_element_located((By.ID, "settings-content")))
+            theme_select = Select(driver.find_element(By.ID, "settings-theme"))
+            theme_select.select_by_value("system")
+            driver.execute_cdp_cmd(
+                "Emulation.setEmulatedMedia",
+                {"features": [{"name": "prefers-color-scheme", "value": "dark"}]},
+            )
+            wait_for(driver, lambda current: current.execute_script(
+                "return document.documentElement.dataset.theme === 'dark';"
+            ))
+            check(True, "system theme follows a dark device preference")
+            driver.execute_cdp_cmd(
+                "Emulation.setEmulatedMedia",
+                {"features": [{"name": "prefers-color-scheme", "value": "light"}]},
+            )
+            wait_for(driver, lambda current: current.execute_script(
+                "return document.documentElement.dataset.theme === 'light';"
+            ))
+            check(True, "system theme follows a light device preference")
+            driver.execute_cdp_cmd("Emulation.setEmulatedMedia", {"features": []})
+            theme_select.select_by_value("light")
+            wait_for(driver, lambda current: current.execute_script(
+                "return document.documentElement.dataset.theme === 'light';"
+            ))
+        if current_route in MESSAGE_DOCK_ROUTES:
+            wait_for(driver, EC.presence_of_element_located(
+                (By.ID, "message-dock-toggle")))
+            check(True, f"messages dock appears on {current_route}")
+        elif current_route in MESSAGE_DOCK_EXCLUDED_ROUTES:
+            check(
+                not driver.find_elements(By.ID, "message-dock-toggle"),
+                f"messages dock is excluded on {current_route}",
+            )
+        else:
+            raise AssertionError(f"Unexpected page while testing the messages dock: {current_route}")
+        if current_route != "legal.html":
+            message_link = driver.find_elements(
+                By.CSS_SELECTOR, '.header__nav-link[href="messages.html"]')
+            check(message_link and not message_link[0].find_elements(By.CSS_SELECTOR, "svg"),
+                  f"top navigation Messages link has no icon on {current_route}")
         for width, height in ((1440, 900), (390, 844)):
             driver.execute_cdp_cmd(
                 "Emulation.setDeviceMetricsOverride",
@@ -384,11 +822,45 @@ def test_responsive_routes(driver, base_url):
             ))
             assert_no_horizontal_overflow(driver, route_label)
         driver.execute_cdp_cmd("Emulation.clearDeviceMetricsOverride", {})
+        if current_route == "product.html":
+            for width in (390, 320):
+                driver.execute_cdp_cmd(
+                    "Emulation.setDeviceMetricsOverride",
+                    {
+                        "width": width,
+                        "height": 844,
+                        "deviceScaleFactor": 1,
+                        "mobile": True,
+                    },
+                )
+                action_bar_layout = driver.execute_script(
+                    "const actionBar = document.querySelector('.action-bar');"
+                    "const bar = actionBar.getBoundingClientRect();"
+                    "const nav = document.querySelector('.bottom-nav').getBoundingClientRect();"
+                    "const actions = [...document.querySelectorAll('.action-bar__item')];"
+                    "return {"
+                    "  outsideAnimatedMain: !actionBar.closest('main'),"
+                    "  aboveNavigation: bar.bottom <= nav.top + 1,"
+                    "  actionsFit: actions.every(action => {"
+                    "    const rect = action.getBoundingClientRect();"
+                    "    return rect.left >= 0 && rect.right <= document.documentElement.clientWidth + 1"
+                    "      && action.scrollWidth <= action.clientWidth + 1;"
+                    "  })"
+                    "};"
+                )
+                check(
+                    action_bar_layout["outsideAnimatedMain"]
+                    and action_bar_layout["aboveNavigation"]
+                    and action_bar_layout["actionsFit"],
+                    f"product action bar fits above mobile navigation at {width}px: {action_bar_layout}",
+                )
+                assert_no_horizontal_overflow(driver, f"{route_label} at {width}px")
+            driver.execute_cdp_cmd("Emulation.clearDeviceMetricsOverride", {})
 
 
 def test_browser_errors(driver):
     errors = driver.execute_script("return window.__siteTestErrors || [];")
-    check(not errors, f"no JavaScript console or unhandled-promise errors ({len(errors)})")
+    check(not errors, f"no JavaScript console or unhandled-promise errors: {errors}")
 
 
 def main():
@@ -403,11 +875,34 @@ def main():
             "Page.addScriptToEvaluateOnNewDocument",
             {"source": ERROR_CAPTURE},
         )
+        driver.execute_cdp_cmd(
+            "Page.addScriptToEvaluateOnNewDocument",
+            {"source": """
+              window.__floatingButtonsMountedTogether = false;
+              const observer = new MutationObserver(() => {
+                if (!document.querySelector('.fab')) return;
+                window.__floatingButtonsMountedTogether = Boolean(
+                  document.querySelector('#message-dock-toggle')
+                );
+                observer.disconnect();
+              });
+              observer.observe(document, { childList: true, subtree: true });
+            """},
+        )
         try:
             driver.get(base_url + "index.html")
             wait_for(driver, EC.visibility_of_element_located((By.CSS_SELECTOR, ".hero")))
             check(True, "React homepage renders")
+            check(
+                driver.execute_script("return window.__floatingButtonsMountedTogether;"),
+                "listing and messages buttons mount before the same paint",
+            )
+            check(
+                not driver.find_elements(By.CSS_SELECTOR, "#root .home-skeleton"),
+                "homepage startup skeleton clears after React mounts",
+            )
             test_unauthenticated_redirects(driver, base_url)
+            test_page_reveal_animations(driver, base_url)
             test_legacy_account_migration(driver, base_url)
             test_signup_and_profile(driver, base_url)
             test_requests(driver, base_url)

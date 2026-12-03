@@ -1,4 +1,4 @@
-import { cpSync } from 'node:fs';
+import { cpSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
@@ -13,6 +13,11 @@ export default defineConfig({
     apply: 'build',
     closeBundle() {
       cpSync(resolve(root, 'assets'), resolve(root, 'dist', 'assets'), { recursive: true });
+      mkdirSync(resolve(root, 'dist', 'js'), { recursive: true });
+      cpSync(
+        resolve(root, 'js', 'theme-bootstrap.js'),
+        resolve(root, 'dist', 'js', 'theme-bootstrap.js'),
+      );
     },
   }],
   build: {
@@ -24,6 +29,7 @@ export default defineConfig({
         createListing: resolve(root, 'create-listing.html'),
         login: resolve(root, 'login.html'),
         signup: resolve(root, 'signup.html'),
+        legal: resolve(root, 'legal.html'),
         profile: resolve(root, 'profile.html'),
         settings: resolve(root, 'settings.html'),
         cart: resolve(root, 'cart.html'),

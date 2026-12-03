@@ -9,6 +9,7 @@ A static frontend project for CMSC 3 coursework. The homepage is built with Reac
 - Accessible (WCAG 2.1 AA: 44×44px touch targets, skip links, one visible h1 per page, AA contrast)
 - React-powered homepage with shared catalog data and browser-cached account state
 - Supabase-backed accounts, profiles, listings, favorites, cart, requests, messages, and preferences (requires project schema/configuration)
+- Signup links to readable Terms of Service and Privacy Policy prototype disclosures
 - Homepage scroll progress and motion-aware staggered reveals
 - Real local photo library (homepage category chips + product photos; sources in `IMAGE_SOURCES.md`, zero external image requests)
 - Recently-viewed strip on product pages

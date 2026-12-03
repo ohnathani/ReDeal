@@ -83,6 +83,7 @@ async function init() {
 function render() {
   const container = $('#cart-container');
   if (!container) return;
+  container.setAttribute('aria-busy', 'false');
   container.replaceChildren();
 
   const { items, available, unavailable, subtotal } = getCartSummary();

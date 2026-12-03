@@ -95,6 +95,7 @@ function renderProducts() {
   const resultsCount = $('#results-count');
 
   if (!grid) return;
+  grid.setAttribute('aria-busy', 'false');
 
   const filteredProducts = getProducts(state);
 

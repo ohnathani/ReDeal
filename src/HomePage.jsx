@@ -1,12 +1,13 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { getCategoryName } from '../js/data/categories.js';
 import { getCurrentUser, logout } from '../js/data/auth.js';
 import { mergeRemoteProducts, products } from '../js/data/products.js';
 import { fetchRemoteListings } from '../js/data/listings.js';
 import { getFavorites, toggleFavorite } from '../js/utils/favorites.js';
-import { isInCart, addToCart, getCartCount } from '../js/data/cart.js';
+import { isInCart, addToCart, getCartCount, mountCartBadges } from '../js/data/cart.js';
 import { showToast } from '../js/utils/toast.js';
 import { trapFocus } from '../js/utils/events.js';
+import { mountMessageDock } from '../js/components/MessageDock.js';
 
 const homeCategories = ['electronics', 'clothing', 'furniture', 'books', 'sports', 'accessories'];
 
@@ -59,6 +60,7 @@ function CartNavLink({ variant }) {
   const [count, setCount] = useState(() => getCartCount());
 
   useEffect(() => {
+    mountCartBadges();
     const sync = () => setCount(getCartCount());
     const onStorage = (event) => {
       const currentUser = getCurrentUser();
@@ -482,12 +484,13 @@ function Tutorial() {
     target.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
     let frameId = 0;
     const position = () => {
-      cancelAnimationFrame(frameId);
+      if (frameId) return;
       frameId = requestAnimationFrame(() => {
+        frameId = 0;
         const rect = target.getBoundingClientRect();
         const padding = 8;
-        spotlight.current.style.left = `${Math.max(8, rect.left - padding)}px`;
-        spotlight.current.style.top = `${Math.max(8, rect.top - padding)}px`;
+        spotlight.current.style.left = `${rect.left - padding}px`;
+        spotlight.current.style.top = `${rect.top - padding}px`;
         spotlight.current.style.width = `${rect.width + padding * 2}px`;
         spotlight.current.style.height = `${rect.height + padding * 2}px`;
 
@@ -502,6 +505,15 @@ function Tutorial() {
         if (left < gap) left = gap;
         card.current.style.left = `${left}px`;
         card.current.style.top = `${top}px`;
+
+        let ancestor = target;
+        while (ancestor) {
+          if (ancestor.getAnimations().some(({ playState }) => playState === 'running' || playState === 'pending')) {
+            position();
+            break;
+          }
+          ancestor = ancestor.parentElement;
+        }
       });
     };
 
@@ -634,11 +646,28 @@ export default function HomePage() {
   const [favoriteIds, setFavoriteIds] = useState(() => getFavorites());
   const [homeProducts, setHomeProducts] = useState(() => products.slice(0, 6));
   const [featuredProducts, setFeaturedProducts] = useState(() => products.slice(0, 3));
+  const messageDockRef = useRef(null);
 
   useEffect(() => {
     setFavoriteIds(getFavorites());
 
-    const syncAuth = (event) => setUser(event.detail?.user ?? getCurrentUser());
+    const syncAuth = (event) => {
+      const nextUser = event.detail?.user ?? getCurrentUser();
+      setUser((currentUser) => {
+        if (currentUser === nextUser) return currentUser;
+        if (
+          currentUser
+          && nextUser
+          && currentUser.id === nextUser.id
+          && currentUser.name === nextUser.name
+          && currentUser.email === nextUser.email
+          && currentUser.initials === nextUser.initials
+          && Boolean(currentUser.isDemo) === Boolean(nextUser.isDemo)
+        ) return currentUser;
+        if (!currentUser && !nextUser) return currentUser;
+        return nextUser;
+      });
+    };
     const syncFavorites = () => setFavoriteIds(getFavorites());
     window.addEventListener('auth:login', syncAuth);
     window.addEventListener('auth:logout', syncAuth);
@@ -654,6 +683,19 @@ export default function HomePage() {
       window.removeEventListener('storage', syncFavorites);
     };
   }, []);
+
+  useLayoutEffect(() => {
+    const messageDock = mountMessageDock(user);
+    messageDockRef.current = messageDock;
+    return () => {
+      messageDock.destroy();
+      messageDockRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    messageDockRef.current?.setUser(user);
+  }, [user]);
 
   useEffect(() => {
     let active = true;
@@ -697,7 +739,7 @@ export default function HomePage() {
       entries.forEach((entry) => {
         if (!entry.isIntersecting) return;
         const animation = entry.target.animate(
-          [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'translateY(0)' }],
+          [{ transform: 'translateY(12px)' }, { transform: 'translateY(0)' }],
           { duration: 360, delay: revealDelays.get(entry.target) || 0, easing: 'ease-out' },
         );
         animation.onfinish = () => animation.cancel();
@@ -822,7 +864,7 @@ export default function HomePage() {
       </main>
 
       <BottomNavigation />
-      <a href="create-listing.html" className="fab" aria-label="Create new listing">
+      <a href="create-listing.html" className="fab" aria-label="List an item">
         <svg className="fab__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M12 5v14M5 12h14"/></svg>
       </a>
       <Tutorial />

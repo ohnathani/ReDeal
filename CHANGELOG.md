@@ -24,9 +24,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **User data tables and services** — migrations for favorites, cart items, requests, conversations, messages, and settings, with row-level security scoped to the owner or conversation participants
 - **Account data sync** — signed-in favorites, carts, and preferences sync to Supabase; requests and direct messages persist remotely, while guest/demo flows remain local
 - **Private profile access** — profile rows are owner-only; public listings and active requests expose only display-name snapshots
+- **Signup legal links** — Terms of Service and Privacy Policy links open their matching sections on a new, accessible prototype disclosures page
 
 #### Limitations
 - Database migration approval was denied, so the connected Supabase project still has no application tables; live auth, reads/writes, and RLS cannot work until the migrations are applied
+- Signup legal content describes prototype behavior and needs legal review before public or commercial use
 
 ### 2026-12-02 — Header branding and favicon refresh
 

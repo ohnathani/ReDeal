@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="js/theme-bootstrap.js"></script>
   <meta name="description" content="Create your ReDeal account">
   <title>Sign Up — ReDeal</title>
   <link rel="stylesheet" href="css/variables.css">
@@ -29,7 +30,17 @@
         <a href="messages.html" class="header__nav-link">Messages</a>
         <a href="profile.html" class="header__nav-link">Profile</a>
       </nav>
-      <div class="header__auth"></div>
+      <div class="header__auth">
+        <div class="auth-actions">
+          <a href="cart.html" class="header__cart-link" data-cart-link aria-label="Cart, 0 items">
+            <span class="header__cart-icon" aria-hidden="true"><svg class="icon icon--md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg></span>
+            <span class="visually-hidden">Cart</span>
+            <span class="nav-badge" data-cart-count hidden>0</span>
+          </a>
+          <a href="login.html" class="btn btn--ghost btn--sm">Log In</a>
+          <a href="signup.html" class="btn btn--primary btn--sm">Sign Up</a>
+        </div>
+      </div>
     </div>
   </header>
 
@@ -129,7 +140,11 @@
           <label class="form-check" for="terms">
             <input type="checkbox" id="terms" name="terms" class="form-check-input" required>
             <span class="form-check-label">
-              I agree to the <a href="#" class="form-link">Terms of Service</a> and <a href="#" class="form-link">Privacy Policy</a>
+              <span class="form-check__label-copy">I agree to the Terms of Service and acknowledge the Privacy Policy.</span>
+              <span class="form-check__links">
+                <a href="legal.html#terms-of-service" class="form-link">Read Terms of Service</a>
+                <a href="legal.html#privacy-policy" class="form-link">Read Privacy Policy</a>
+              </span>
             </span>
           </label>
           <span id="terms-error" class="form-error" role="alert" hidden></span>

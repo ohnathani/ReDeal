@@ -24,7 +24,17 @@ let currentUser = null;
 async function init() {
   currentUser = await requireAuth({ redirectTo: 'profile.html' });
   if (!currentUser) return;
-  mergeRemoteProducts(await fetchRemoteListings());
+  try {
+    mergeRemoteProducts(await fetchRemoteListings());
+  } catch (error) {
+    console.error('Could not load profile listings:', error);
+    await alert({
+      title: 'Profile Listings Unavailable',
+      message: `${error.message || 'Please try again.'} Showing available profile data instead.`,
+    });
+  }
+  const loading = $('#profile-loading');
+  if (loading) loading.hidden = true;
 
   // Profile page initialized
 

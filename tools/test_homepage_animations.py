@@ -87,6 +87,26 @@ def check(condition, message):
     print(f"PASS: {message}")
 
 
+def wait_for_scroll_idle(driver):
+    driver.execute_async_script(
+        """
+        const done = arguments[arguments.length - 1];
+        let lastScrollY = window.scrollY;
+        let stableFrames = 0;
+        function checkScroll() {
+          if (window.scrollY === lastScrollY) stableFrames += 1;
+          else {
+            lastScrollY = window.scrollY;
+            stableFrames = 0;
+          }
+          if (stableFrames >= 4) done();
+          else requestAnimationFrame(checkScroll);
+        }
+        checkScroll();
+        """
+    )
+
+
 def open_homepage(driver, home_url):
     driver.get(home_url)
     WebDriverWait(driver, 15).until(
@@ -104,14 +124,38 @@ def open_homepage(driver, home_url):
     WebDriverWait(driver, 10).until(
         EC.visibility_of_element_located((By.CSS_SELECTOR, ".tutorial__next"))
     )
-    for step_number in (2, 3):
+    for step_number in (1, 2, 3):
+        WebDriverWait(driver, 8).until(
+            lambda current: current.execute_script(
+                """
+                const steps = [
+                  '.hero__actions .btn--primary',
+                  window.innerWidth < 768 ? '.fab' : '.hero__actions .btn--ghost',
+                  '.product-card__favorite'
+                ];
+                const step = Number(document.querySelector('.tutorial__step').textContent.match(/\\d+/)[0]) - 1;
+                const target = document.querySelector(steps[step]);
+                const outline = document.querySelector('.tutorial__spotlight').getBoundingClientRect();
+                if (!target) return false;
+                const rect = target.getBoundingClientRect();
+                return Math.abs(outline.left - (rect.left - 8)) < 1
+                  && Math.abs(outline.top - (rect.top - 8)) < 1
+                  && Math.abs(outline.width - (rect.width + 16)) < 1
+                  && Math.abs(outline.height - (rect.height + 16)) < 1;
+                """
+            )
+        )
+        check(True, f"tutorial outline aligns with its target on step {step_number}")
+        if step_number == 3:
+            break
+        wait_for_scroll_idle(driver)
         driver.find_element(By.CSS_SELECTOR, ".tutorial__next").click()
         WebDriverWait(driver, 8).until(
             lambda current: current.find_element(
                 By.CSS_SELECTOR, ".tutorial__step"
-            ).get_attribute("textContent").strip() == f"Step {step_number} of 3"
-            )
-        time.sleep(0.5)
+            ).get_attribute("textContent").strip() == f"Step {step_number + 1} of 3"
+        )
+    wait_for_scroll_idle(driver)
     driver.find_element(By.CSS_SELECTOR, ".tutorial__next").click()
     WebDriverWait(driver, 8).until(
         EC.invisibility_of_element_located((By.CSS_SELECTOR, ".tutorial"))
@@ -225,25 +269,48 @@ def test_carousel(driver):
 
 def test_layout(driver, width, height, expect_mobile):
     driver.set_window_size(width, height)
+    if expect_mobile:
+        driver.execute_cdp_cmd(
+            "Emulation.setDeviceMetricsOverride",
+            {"width": width, "height": height, "deviceScaleFactor": 1, "mobile": True},
+        )
+    else:
+        driver.execute_cdp_cmd("Emulation.clearDeviceMetricsOverride", {})
     time.sleep(0.25)
     metrics = driver.execute_script(
         """
         const hero = document.querySelector('.hero');
         const firstProduct = document.querySelector('.recent-listings .product-card');
         const howItWorks = document.querySelector('.how-it-works');
+        const activeSlide = document.querySelector('.hero-carousel__slide.is-active');
+        const carouselImage = activeSlide.querySelector('img');
+        const carouselImageBox = carouselImage.getBoundingClientRect();
+        const carouselDetailsBox = activeSlide.querySelector('.hero-carousel__details').getBoundingClientRect();
         return {
           viewportWidth: window.innerWidth,
           scrollWidth: document.documentElement.scrollWidth,
           heroHeight: Math.round(hero.getBoundingClientRect().height),
           firstProductTop: firstProduct.getBoundingClientRect().top + window.scrollY,
           howItWorksTop: howItWorks.getBoundingClientRect().top + window.scrollY,
-          animationName: getComputedStyle(document.querySelector('.hero__content')).animationName
+          carouselImageFit: getComputedStyle(carouselImage).objectFit,
+          carouselDetailsBelowImage: carouselDetailsBox.top >= carouselImageBox.bottom - 1,
+          animationName: getComputedStyle(document.querySelector('.hero__content')).animationName,
+          entranceFades: [...document.querySelector('.hero__content').getAnimations()]
+            .filter(animation => animation.animationName === 'homepage-content-enter')
+            .some(animation => animation.effect.getKeyframes()
+              .some(frame => Object.prototype.hasOwnProperty.call(frame, 'opacity')))
         };
         """
     )
+    if expect_mobile:
+        driver.execute_cdp_cmd("Emulation.clearDeviceMetricsOverride", {})
     check(
         metrics["scrollWidth"] <= metrics["viewportWidth"],
         f"no horizontal overflow at {metrics['viewportWidth']}px viewport",
+    )
+    check(
+        metrics["carouselImageFit"] == "contain" and metrics["carouselDetailsBelowImage"],
+        f"carousel product is fully visible above its title card at {metrics['viewportWidth']}px",
     )
 
     if expect_mobile:
@@ -259,6 +326,10 @@ def test_layout(driver, width, height, expect_mobile):
         check(
             metrics["animationName"] != "none",
             "hero entrance animation is enabled on desktop",
+        )
+        check(
+            not metrics["entranceFades"],
+            "hero stays visible throughout its entrance animation",
         )
 
 
@@ -382,7 +453,7 @@ def main():
             print(f"Testing {home_url} in a separate {args.browser.title()} window")
             test_layout(driver, 1440, 1000, expect_mobile=False)
             test_carousel(driver)
-            test_layout(driver, 430, 780, expect_mobile=True)
+            test_layout(driver, 390, 844, expect_mobile=True)
             test_scroll_animation(driver)
             test_scroll_progress(driver)
             test_favorite_toggle(driver)

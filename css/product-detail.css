@@ -520,12 +520,32 @@
   .action-bar {
     display: flex;
     gap: var(--space-sm);
+    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px));
+    padding: var(--space-sm) var(--space-md);
   }
   .action-bar__item {
-    flex: 1;
+    flex: 1 1 0;
+    min-width: 0;
+    width: auto;
+    gap: var(--space-xs);
+    padding: var(--space-xs);
+    font-size: var(--text-xs);
+    white-space: normal;
   }
   .action-bar__item--favorite {
     flex: 0 0 48px;
+  }
+}
+
+@media (max-width: 359px) {
+  .action-bar {
+    gap: var(--space-xs);
+    padding-right: var(--space-sm);
+    padding-left: var(--space-sm);
+  }
+
+  .action-bar [data-action="message-seller"] .btn__icon {
+    display: none;
   }
 }
 

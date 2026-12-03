@@ -14,6 +14,7 @@ const SETTINGS_KEY = 'redeal_settings';
 
 export const DEFAULT_SETTINGS = Object.freeze({
   motion: 'full', // 'full' | 'reduced' — manual override of animations site-wide
+  theme: 'light', // 'light' | 'dark' | 'system'
   notifications: Object.freeze({
     toasts: true,    // master switch for showToast pop-ups
     messages: true,  // toast when a message arrives while the app is open
@@ -21,6 +22,9 @@ export const DEFAULT_SETTINGS = Object.freeze({
     // Settings page shows them as Planned, they are not stored as fake toggles.
   }),
 });
+
+let systemThemeQuery = null;
+let systemThemeListenerAttached = false;
 
 function deepMerge(defaults, value) {
   if (Array.isArray(defaults) || typeof defaults !== 'object' || defaults === null) {
@@ -120,5 +124,24 @@ export function resetSettings() {
 export function applySettings(settings = getSettings()) {
   if (typeof document !== 'undefined') {
     document.documentElement.dataset.motion = settings.motion === 'reduced' ? 'reduced' : 'full';
+    const theme = ['light', 'dark', 'system'].includes(settings.theme) ? settings.theme : 'light';
+    const applyTheme = () => {
+      document.documentElement.dataset.theme = theme === 'dark'
+        || (theme === 'system' && Boolean(systemThemeQuery?.matches))
+        ? 'dark'
+        : 'light';
+    };
+
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      if (!systemThemeQuery) systemThemeQuery = window.matchMedia('(prefers-color-scheme: dark)');
+      if (!systemThemeListenerAttached) {
+        systemThemeQuery.addEventListener('change', () => {
+          if (getSettings().theme === 'system') applySettings();
+        });
+        systemThemeListenerAttached = true;
+      }
+    }
+
+    applyTheme();
   }
 }

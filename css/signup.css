@@ -158,7 +158,7 @@
 }
 
 /* Checkbox */
-.form-check {
+.auth-form .form-check {
   display: flex;
   align-items: flex-start;
   gap: var(--space-sm);
@@ -178,7 +178,15 @@
 }
 
 .form-check-label {
+  display: grid;
+  gap: var(--space-xs);
   user-select: none;
+}
+
+.form-check__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
 }
 
 .form-link {

@@ -7,6 +7,7 @@ import { $, $$, createElement, escapeHtml } from '../utils/dom.js';
 import { onReady, delegate } from '../utils/events.js';
 import { loginUser, demoLogin, getRedirectUrl, clearRedirectUrl } from '../data/auth.js';
 import { redirectIfAuthenticated } from '../utils/auth-guard.js';
+import '../utils/page-reveal.js';
 import { alert } from '../components/Modal.js';
 
 let isSubmitting = false;

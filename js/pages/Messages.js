@@ -76,7 +76,9 @@ function renderItem(conv) {
 
 function renderList() {
   const items = visibleConversations();
-  $('#conversation-list').replaceChildren(...items.map(renderItem));
+  const list = $('#conversation-list');
+  list.setAttribute('aria-busy', 'false');
+  list.replaceChildren(...items.map(renderItem));
   $('#list-empty').hidden = items.length > 0;
   const unread = state.list.filter((c) => c.unread > 0).length;
   $('[data-filter="unread"]').textContent = unread ? `Unread (${unread})` : 'Unread';

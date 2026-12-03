@@ -194,7 +194,7 @@ export function getCartSummary() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Nav badge mounting — injected once per page into header + bottom nav */
+/* Cart navigation, badges, and hover preview                           */
 /* ------------------------------------------------------------------ */
 
 const CART_ICON = '<svg class="icon icon--md" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>';
@@ -208,6 +208,198 @@ function updateBadges() {
   document.querySelectorAll('[data-cart-link]').forEach((link) => {
     link.setAttribute('aria-label', count === 1 ? 'Cart, 1 item' : `Cart, ${count} items`);
   });
+}
+
+let cartPreview = null;
+let cartPreviewLink = null;
+let cartPreviewCloseTimer = null;
+let cartPreviewPointerInside = false;
+let cartPreviewFocusInside = false;
+
+function getHeaderCartLink(target) {
+  return target instanceof Element
+    ? target.closest('.header__cart-link[data-cart-link]')
+    : null;
+}
+
+function renderCartPreview() {
+  if (!cartPreview) return;
+  const { items, subtotal } = getCartSummary();
+  const itemCount = items.length;
+  const header = createElement('header', { class: 'cart-preview__header' },
+    createElement('h2', {}, 'Your cart'),
+    createElement('span', {}, `${itemCount} ${itemCount === 1 ? 'item' : 'items'}`));
+
+  if (!itemCount) {
+    cartPreview.replaceChildren(
+      header,
+      createElement('p', { class: 'cart-preview__empty' }, 'Your cart is empty.'),
+      createElement('a', { class: 'cart-preview__view-link', href: 'marketplace.html' }, 'Browse marketplace'),
+    );
+    return;
+  }
+
+  const list = createElement('ul', { class: 'cart-preview__list' },
+    items.slice(0, 3).map(({ id, product }) => {
+      const title = product?.title || 'Unavailable item';
+      const thumbnail = product?.image
+        ? createElement('img', { src: product.image, alt: '', loading: 'lazy' })
+        : createElement('span', { class: 'cart-preview__placeholder', 'aria-hidden': 'true' }, '?');
+      const itemLink = product
+        ? createElement('a', {
+          class: 'cart-preview__item-link',
+          href: `product.html?id=${encodeURIComponent(id)}`,
+        }, thumbnail, createElement('span', { class: 'cart-preview__item-title' }, title))
+        : createElement('span', { class: 'cart-preview__item-link' },
+          thumbnail, createElement('span', { class: 'cart-preview__item-title' }, title));
+      const price = product
+        ? createElement('span', { class: 'cart-preview__price' }, formatPrice(parsePrice(product.price)))
+        : createElement('span', { class: 'cart-preview__price' }, 'No longer available');
+      return createElement('li', { class: 'cart-preview__item' }, itemLink, price);
+    }));
+
+  const moreItems = itemCount > 3
+    ? createElement('p', { class: 'cart-preview__more' }, `and ${itemCount - 3} more ${itemCount - 3 === 1 ? 'item' : 'items'}`)
+    : null;
+  const footer = createElement('footer', { class: 'cart-preview__footer' },
+    createElement('span', {}, 'Subtotal'),
+    createElement('strong', {}, formatPrice(subtotal)));
+
+  cartPreview.replaceChildren(
+    header,
+    list,
+    moreItems,
+    footer,
+    createElement('a', { class: 'cart-preview__view-link', href: 'cart.html' }, 'View cart'),
+  );
+}
+
+function positionCartPreview() {
+  if (!cartPreview || cartPreview.hidden || !cartPreviewLink?.isConnected) return;
+  const trigger = cartPreviewLink.getBoundingClientRect();
+  const box = cartPreview.getBoundingClientRect();
+  const margin = 12;
+  const left = Math.max(
+    margin,
+    Math.min(trigger.right - box.width, window.innerWidth - box.width - margin),
+  );
+  let top = trigger.bottom + 8;
+  if (top + box.height > window.innerHeight - margin) {
+    top = Math.max(margin, trigger.top - box.height - 8);
+  }
+  cartPreview.style.left = `${left}px`;
+  cartPreview.style.top = `${top}px`;
+}
+
+function showCartPreview(link) {
+  if (!cartPreview) {
+    cartPreview = createElement('section', {
+      class: 'cart-preview',
+      id: 'cart-hover-preview',
+      role: 'region',
+      'aria-label': 'Cart preview',
+      hidden: true,
+    });
+    cartPreview.addEventListener('pointerenter', () => {
+      cartPreviewPointerInside = true;
+      clearTimeout(cartPreviewCloseTimer);
+    });
+    cartPreview.addEventListener('pointerleave', () => {
+      cartPreviewPointerInside = false;
+      scheduleCartPreviewClose();
+    });
+    document.body.appendChild(cartPreview);
+  }
+
+  clearTimeout(cartPreviewCloseTimer);
+  if (cartPreviewLink && cartPreviewLink !== link) {
+    cartPreviewLink.setAttribute('aria-expanded', 'false');
+  }
+  cartPreviewLink = link;
+  cartPreviewLink.setAttribute('aria-haspopup', 'true');
+  cartPreviewLink.setAttribute('aria-controls', 'cart-hover-preview');
+  cartPreviewLink.setAttribute('aria-expanded', 'true');
+  renderCartPreview();
+  cartPreview.hidden = false;
+  positionCartPreview();
+}
+
+function hideCartPreview() {
+  clearTimeout(cartPreviewCloseTimer);
+  if (!cartPreview || cartPreview.hidden) return;
+  cartPreview.hidden = true;
+  cartPreviewLink?.setAttribute('aria-expanded', 'false');
+  cartPreviewLink = null;
+}
+
+function scheduleCartPreviewClose() {
+  clearTimeout(cartPreviewCloseTimer);
+  cartPreviewCloseTimer = setTimeout(() => {
+    if (!cartPreviewPointerInside && !cartPreviewFocusInside) hideCartPreview();
+  }, 180);
+}
+
+function handleCartPreviewPointerOver(event) {
+  const link = getHeaderCartLink(event.target);
+  if (link) {
+    if (event.relatedTarget instanceof Node && link.contains(event.relatedTarget)) return;
+    cartPreviewPointerInside = true;
+    showCartPreview(link);
+  } else if (cartPreview?.contains(event.target)) {
+    cartPreviewPointerInside = true;
+    clearTimeout(cartPreviewCloseTimer);
+  }
+}
+
+function handleCartPreviewPointerOut(event) {
+  const link = getHeaderCartLink(event.target);
+  if (link && !(event.relatedTarget instanceof Node && link.contains(event.relatedTarget))) {
+    cartPreviewPointerInside = false;
+    scheduleCartPreviewClose();
+  } else if (cartPreview?.contains(event.target)
+    && !(event.relatedTarget instanceof Node && cartPreview.contains(event.relatedTarget))) {
+    cartPreviewPointerInside = false;
+    scheduleCartPreviewClose();
+  }
+}
+
+function handleCartPreviewFocusIn(event) {
+  const link = getHeaderCartLink(event.target);
+  if (link) {
+    cartPreviewFocusInside = true;
+    showCartPreview(link);
+  } else if (cartPreview?.contains(event.target)) {
+    cartPreviewFocusInside = true;
+    clearTimeout(cartPreviewCloseTimer);
+  }
+}
+
+function handleCartPreviewFocusOut(event) {
+  if (cartPreview?.contains(event.target)
+    && !(event.relatedTarget instanceof Node && cartPreview.contains(event.relatedTarget))) {
+    cartPreviewFocusInside = false;
+    scheduleCartPreviewClose();
+  } else if (getHeaderCartLink(event.target)
+    && !(event.relatedTarget instanceof Node && cartPreview?.contains(event.relatedTarget))) {
+    cartPreviewFocusInside = false;
+    scheduleCartPreviewClose();
+  }
+}
+
+function handleCartPreviewKeydown(event) {
+  const link = getHeaderCartLink(event.target);
+  if (link && event.key === 'ArrowDown') {
+    event.preventDefault();
+    showCartPreview(link);
+    cartPreview.querySelector('a')?.focus();
+  } else if (event.key === 'Escape' && cartPreview && !cartPreview.hidden) {
+    event.preventDefault();
+    const activeLink = cartPreviewLink;
+    cartPreviewPointerInside = false;
+    cartPreviewFocusInside = false;
+    hideCartPreview();
+    activeLink?.focus();
+  }
 }
 
 function injectCartLinks() {
@@ -261,7 +453,7 @@ function injectCartLinks() {
 let mounted = false;
 
 /**
- * Inject the Cart nav link (header + bottom nav) and keep all badges in sync.
+ * Inject cart links, sync badges, and enable the header cart preview.
  * Idempotent — safe to call from every page initializer.
  */
 export function mountCartBadges() {
@@ -270,6 +462,19 @@ export function mountCartBadges() {
   if (mounted) return;
   mounted = true;
   window.addEventListener('cart:changed', updateBadges);
+  window.addEventListener('cart:changed', () => {
+    if (!cartPreview?.hidden) {
+      renderCartPreview();
+      positionCartPreview();
+    }
+  });
+  document.addEventListener('pointerover', handleCartPreviewPointerOver);
+  document.addEventListener('pointerout', handleCartPreviewPointerOut);
+  document.addEventListener('focusin', handleCartPreviewFocusIn);
+  document.addEventListener('focusout', handleCartPreviewFocusOut);
+  document.addEventListener('keydown', handleCartPreviewKeydown);
+  window.addEventListener('resize', positionCartPreview);
+  window.addEventListener('scroll', positionCartPreview, true);
   // Cross-tab sync: storage fires only in OTHER tabs
   window.addEventListener('storage', (event) => {
     if (event.key === getStorageKey()) emitChanged();

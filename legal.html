@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="js/theme-bootstrap.js"></script>
+  <meta name="description" content="ReDeal prototype terms of service and privacy information">
+  <title>Terms &amp; Privacy — ReDeal</title>
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/legal.css">
+  <link rel="icon" type="image/png" href="assets/images/favicon.png">
+  <link rel="apple-touch-icon" href="assets/images/apple-touch-icon.png">
+  <link rel="manifest" href="assets/manifest.json">
+</head>
+<body>
+  <a href="#main" class="skip-link">Skip to main content</a>
+
+  <header class="header" role="banner">
+    <div class="header__topbar">
+      <a class="header__brand" href="index.html" aria-label="ReDeal home">
+        <img class="header__brand-logo header__brand-logo--light" src="assets/images/redeal-logo-light.png" alt="" width="287" height="88">
+        <img class="header__brand-logo header__brand-logo--dark" src="assets/images/redeal-logo-dark.png" alt="" width="287" height="88">
+      </a>
+      <nav class="header__nav" aria-label="Page navigation">
+        <a href="signup.html" class="header__nav-link">Back to sign up</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="main legal-main" role="main">
+    <article class="legal-card">
+      <header class="legal-card__header">
+        <h1 class="legal-card__title">Terms of Service &amp; Privacy Policy</h1>
+        <p class="legal-card__notice">
+          ReDeal is a student marketplace prototype. This information describes the current app behavior
+          and is not a substitute for legal review before a public or commercial launch.
+        </p>
+        <nav class="legal-card__contents" aria-label="Legal information">
+          <a class="form-link" href="#terms-of-service">Terms of Service</a>
+          <a class="form-link" href="#privacy-policy">Privacy Policy</a>
+        </nav>
+      </header>
+
+      <section id="terms-of-service" class="legal-section" aria-labelledby="terms-heading">
+        <h2 id="terms-heading" class="legal-section__title">Terms of Service</h2>
+        <p>By creating an account, you agree to use ReDeal responsibly and follow these prototype terms.</p>
+        <ul class="legal-section__list">
+          <li>Provide accurate account details and keep your sign-in credentials private.</li>
+          <li>Only post listings, requests, messages, and images that you have the right to share. Do not use the service to deceive, harass, or post unlawful or unsafe content.</li>
+          <li>Use care when communicating or arranging an exchange with another user. ReDeal does not verify users, items, or arrangements.</li>
+          <li>ReDeal does not process payments, provide shipping, or complete checkout. A listing or message is not a guarantee of a sale or transaction.</li>
+          <li>This is a prototype; features and availability may change, and there is no in-app support, blocking, or reporting service.</li>
+        </ul>
+      </section>
+
+      <section id="privacy-policy" class="legal-section" aria-labelledby="privacy-heading">
+        <h2 id="privacy-heading" class="legal-section__title">Privacy Policy</h2>
+        <p>When Supabase is configured, signed-in account information and marketplace activity are stored in the connected Supabase project. Supabase Auth manages account credentials; ReDeal does not create its own password table.</p>
+        <ul class="legal-section__list">
+          <li>Account information may include your email and profile details such as name, username, bio, and avatar.</li>
+          <li>Marketplace data may include listings, requests, conversations, messages, favorites, cart items, and preferences.</li>
+          <li>Active listings and requests are intended to be visible to visitors with a display-name snapshot. Profile details, settings, favorites, and cart data are intended to be private to the account; conversations and messages are intended for their participants.</li>
+          <li>Guest and demo activity is stored in this browser. Signed-in activity may also use browser storage for session persistence and a local cache.</li>
+          <li>Do not include sensitive personal information in public listings or messages. ReDeal does not collect payment details, and the prototype has no in-app account deletion controls.</li>
+        </ul>
+        <p>Supabase is a third-party service used to host authentication and account data. Its handling of data is also subject to its own terms and privacy policy.</p>
+      </section>
+
+      <footer class="legal-card__footer">
+        <a class="btn btn--primary" href="signup.html">Return to sign up</a>
+      </footer>
+    </article>
+  </main>
+
+  <footer class="footer" role="contentinfo">
+    <p class="footer__copyright">&copy; 2026 ReDeal. All rights reserved.</p>
+  </footer>
+  <script type="module" src="js/utils/page-reveal.js"></script>
+</body>
+</html>

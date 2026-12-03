@@ -7,6 +7,7 @@ import { $, $$, createElement, escapeHtml } from '../utils/dom.js';
 import { onReady, delegate } from '../utils/events.js';
 import { registerUser, demoLogin, getRedirectUrl, clearRedirectUrl } from '../data/auth.js';
 import { redirectIfAuthenticated } from '../utils/auth-guard.js';
+import '../utils/page-reveal.js';
 import { alert } from '../components/Modal.js';
 
 let isSubmitting = false;
@@ -203,7 +204,7 @@ function validateTerms(input) {
   const errorEl = $(`#${errorId}`);
 
   if (!input.checked) {
-    showError(input, errorEl, 'You must agree to the Terms of Service and Privacy Policy');
+    showError(input, errorEl, 'Please accept the Terms of Service and acknowledge the Privacy Policy');
     return false;
   }
 

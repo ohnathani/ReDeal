@@ -72,7 +72,9 @@ function render() {
   const items = state.requests.filter((r) =>
     (state.category === 'All' || r.category === state.category) &&
     (!query || `${r.title} ${r.description}`.toLowerCase().includes(query)));
-  $('#requests-list').replaceChildren(...items.map(renderCard));
+  const list = $('#requests-list');
+  list.setAttribute('aria-busy', 'false');
+  list.replaceChildren(...items.map(renderCard));
   $('#requests-count').textContent = `${items.length} ${items.length === 1 ? 'request' : 'requests'}`;
   $('#requests-empty').hidden = items.length > 0;
   const none = state.requests.length === 0;

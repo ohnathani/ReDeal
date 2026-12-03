@@ -15,6 +15,7 @@ Run from the project root:  python tools/test_phase11.py
 import json
 import time
 
+from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
 
@@ -87,9 +88,24 @@ def test_cart_nav_and_add_from_marketplace(driver, base_url):
 
     # Add first product from its card
     first_btn = driver.find_element(By.CSS_SELECTOR, "#listings-grid .product-card [data-cart-btn]")
+    first_title = driver.find_element(By.CSS_SELECTOR, "#listings-grid .product-card__title").text
     first_btn.click()
     wait_for(driver, lambda current: badge_count(current) == 1)
     check(True, "add-to-cart on a marketplace card increments the nav badge to 1")
+    cart_link = driver.find_element(By.CSS_SELECTOR, ".header__cart-link")
+    ActionChains(driver).move_to_element(cart_link).perform()
+    preview = wait_for(driver, EC.visibility_of_element_located((By.ID, "cart-hover-preview")))
+    check(
+        first_title in preview.text and "View cart" in preview.text,
+        "hovering the cart previews its saved item and cart link",
+    )
+    ActionChains(driver).move_to_element(
+        driver.find_element(By.CSS_SELECTOR, ".header__new-listing")
+    ).perform()
+    wait_for(driver, lambda current: not current.find_element(
+        By.ID, "cart-hover-preview"
+    ).is_displayed())
+    check(True, "cart preview closes after the pointer leaves it")
     wait_for(driver, lambda current: "is-in-cart" in current.find_element(
         By.CSS_SELECTOR, "#listings-grid .product-card [data-cart-btn]").get_attribute("class"))
     check(True, "card button flips to In Cart state (aria-pressed synced)")
@@ -140,6 +156,19 @@ def test_badge_persists_across_pages(driver, base_url):
         wait_for(driver, lambda current: current.execute_script(
             "return !!document.querySelector('.header__cart-link [data-cart-count]');"))
         check(badge_count(driver) == count, f"cart badge ({count}) consistent on {route}")
+        if route == "index.html":
+            cart_link = driver.find_element(By.CSS_SELECTOR, ".header__cart-link")
+            ActionChains(driver).move_to_element(cart_link).perform()
+            preview = wait_for(driver, EC.visibility_of_element_located(
+                (By.ID, "cart-hover-preview")))
+            check("View cart" in preview.text and "₱" in preview.text,
+                  "homepage cart hover shows saved items and subtotal")
+            ActionChains(driver).move_to_element(
+                driver.find_element(By.CSS_SELECTOR, ".header__brand")
+            ).perform()
+            wait_for(driver, lambda current: not current.find_element(
+                By.ID, "cart-hover-preview"
+            ).is_displayed())
 
 
 def test_cart_page_contents(driver, base_url):

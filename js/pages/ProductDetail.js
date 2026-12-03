@@ -144,6 +144,7 @@ function renderProduct(product) {
 
   if (notFound) notFound.hidden = true;
   container.hidden = false;
+  container.setAttribute('aria-busy', 'false');
 
   // Build the product detail HTML
   container.innerHTML = `
@@ -322,6 +323,10 @@ function renderProduct(product) {
 
     ${renderRecentlyViewed(product)}
   `;
+
+  const actionBar = container.querySelector('.action-bar');
+  if (!actionBar) throw new Error('Product action bar was not rendered.');
+  container.closest('main').after(actionBar);
 }
 
 /**
@@ -399,7 +404,11 @@ function showNotFound() {
   const container = $('#product-detail-container');
   const notFound = $('#product-not-found');
 
-  if (container) container.hidden = true;
+  if (container) {
+    container.hidden = true;
+    container.replaceChildren();
+    container.setAttribute('aria-busy', 'false');
+  }
   if (notFound) notFound.hidden = false;
 
   document.title = 'Product Not Found — ReDeal';
