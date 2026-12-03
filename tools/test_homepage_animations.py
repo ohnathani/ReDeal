@@ -29,7 +29,9 @@ ANIMATION_PROBE = """
     window.__animatedElements.push(String(this.className));
     window.__animationDelays.push({
       className: String(this.className),
-      delay: Number(args[1]?.delay) || 0
+      delay: Number(args[1]?.delay) || 0,
+      duration: Number(args[1]?.duration) || 0,
+      easing: args[1]?.easing || ''
     });
     return originalAnimate.apply(this, args);
   };
@@ -365,6 +367,27 @@ def test_scroll_animation(driver):
         len(set(delays)) > 1 and max(delays) > 0,
         f"product card reveals use staggered delays ({delays})",
     )
+    motion = driver.execute_script(
+        """
+        const styles = getComputedStyle(document.documentElement);
+        return {
+          duration: Number.parseFloat(styles.getPropertyValue('--motion-duration-slow')),
+          easing: styles.getPropertyValue('--motion-easing-enter').trim(),
+          animations: window.__animationDelays.filter(animation =>
+            animation.className.includes('product-card')
+          )
+        };
+        """
+    )
+    check(
+        bool(motion["animations"])
+        and all(
+            animation["duration"] == motion["duration"]
+            and animation["easing"] == motion["easing"]
+            for animation in motion["animations"]
+        ),
+        "scroll reveals use the shared duration and easing tokens",
+    )
 
 
 def test_scroll_progress(driver):
@@ -435,6 +458,25 @@ def test_reduced_motion(driver):
         lambda _current: progress.get_attribute("aria-valuenow") == "100"
     )
     check(True, "scroll progress remains informative without animated transitions")
+
+    driver.execute_cdp_cmd("Emulation.setEmulatedMedia", {"features": []})
+    driver.execute_script(
+        "localStorage.setItem('redeal_settings', JSON.stringify({motion: 'reduced'}));"
+    )
+    driver.refresh()
+    WebDriverWait(driver, 15).until(
+        lambda current: current.execute_script(
+            "return document.documentElement.dataset.motion === 'reduced';"
+        )
+    )
+    driver.execute_script(
+        "document.querySelector('.recent-listings').scrollIntoView({block: 'center'});"
+    )
+    time.sleep(0.5)
+    check(
+        driver.execute_script("return window.__animationCalls === 0;"),
+        "manual reduced-motion setting disables homepage reveal animations",
+    )
 
 
 def main():

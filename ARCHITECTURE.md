@@ -468,9 +468,10 @@ export function onReady(fn) {
 
 ### Supabase-backed accounts and marketplace data
 
-- `js/data/supabase.js` creates the browser client from `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`; no service-role key belongs in frontend configuration.
+- `js/data/supabase.js` creates the browser client from `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Vite loads these from the project-root `.env` and `.env.local` files (with `.env.local` taking precedence); only a publishable key belongs in frontend configuration, never a Supabase secret or service-role key.
 - Supabase Auth owns `auth.users`; the app does not create its own password/auth table. `profiles` is private to its owner. Listings and active requests expose only their seller/author display-name snapshots, not profile rows.
-- `supabase/migrations/20261202193000_profiles_and_listings.sql` defines profiles, listings, triggers, and RLS. `20261203010000_user_data.sql` adds owner-only favorites, cart items, preferences, plus participant-scoped requests, conversations, and messages.
+- `supabase/migrations/20261202193000_profiles_and_listings.sql` defines profiles, listings, triggers, and RLS. `20261203010000_user_data.sql` adds owner-only favorites, cart items, preferences, plus participant-scoped requests, conversations, and messages. `20261203134600_listing_image_storage.sql` creates the public listing-image bucket with owner-scoped uploads and cleanup.
+- `js/data/listings.js` stores authenticated listing photos in Supabase Storage; the create-listing page compresses selected photos to WebP, previews them, and keeps demo listings in local storage.
 - `js/data/auth.js` delegates registration, login, session restore, profile updates, and logout to Supabase Auth and `profiles`.
 - `js/data/listings.js`, `js/data/requests.js`, and `js/data/messages.js` read/write the corresponding Supabase data for signed-in accounts. UI failures are surfaced; guest/demo flows retain their local prototype behavior.
 - `js/utils/favorites.js`, `js/data/cart.js`, and `js/data/settings.js` keep local caches for immediate rendering while syncing signed-in user state to Supabase.
@@ -612,8 +613,8 @@ vite.config.js     → all nine production HTML inputs
 - **CSP headers** when deployed (configure on server)
 - **HTTPS only** in production
 - **No inline scripts** — CSP friendly
-- **Backend setup required**: signed-in account features require a configured Supabase project and both migrations applied. The publishable/anon key is intended for browser use; never include a service-role key in the client.
-- **Prototype limitation (honest)**: checkout/payment processing, realtime message delivery, reviews, and image uploads are not implemented. Guest/demo data remains browser-local.
+- **Backend setup required**: signed-in account features require a configured Supabase project and all three migrations applied. The publishable/anon key is intended for browser use; never include a service-role key in the client.
+- **Prototype limitation (honest)**: checkout/payment processing, realtime message delivery, and reviews are not implemented. Guest/demo listings and their photos remain browser-local; authenticated photo uploads use Supabase Storage.
 
 ---
 

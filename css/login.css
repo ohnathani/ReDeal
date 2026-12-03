@@ -225,7 +225,7 @@
 .spinner {
   width: 20px;
   height: 20px;
-  animation: spin 1s linear infinite;
+  animation: spin var(--motion-duration-spin) linear infinite;
 }
 
 @keyframes spin {

@@ -11,6 +11,11 @@ import { mountMessageDock } from '../js/components/MessageDock.js';
 
 const homeCategories = ['electronics', 'clothing', 'furniture', 'books', 'sports', 'accessories'];
 
+function hasReducedMotionPreference() {
+  return document.documentElement.dataset.motion === 'reduced'
+    || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
 const features = [
   {
     title: 'Browse & Discover',
@@ -718,7 +723,13 @@ export default function HomePage() {
 
   useEffect(() => {
     if (!('IntersectionObserver' in window) || !('animate' in Element.prototype)) return undefined;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+    if (hasReducedMotionPreference()) return undefined;
+
+    const motionStyles = getComputedStyle(document.documentElement);
+    const duration = Number.parseFloat(motionStyles.getPropertyValue('--motion-duration-slow'));
+    const stagger = Number.parseFloat(motionStyles.getPropertyValue('--motion-stagger'));
+    const easing = motionStyles.getPropertyValue('--motion-easing-enter').trim();
+    const revealOffset = motionStyles.getPropertyValue('--motion-distance-reveal').trim();
 
     const targets = Array.from(document.querySelectorAll(
       '.category-shortcuts, .how-it-works .card, .product-card, .trust-card',
@@ -731,16 +742,21 @@ export default function HomePage() {
       const siblings = selector
         ? Array.from(target.parentElement.querySelectorAll(selector))
         : [];
-      const delay = selector ? Math.min(siblings.indexOf(target) * 70, 280) : 0;
+      const delay = selector ? Math.min(siblings.indexOf(target) * stagger, stagger * 4) : 0;
       revealDelays.set(target, delay);
     });
 
     const observer = new IntersectionObserver((entries, currentObserver) => {
       entries.forEach((entry) => {
         if (!entry.isIntersecting) return;
+        if (hasReducedMotionPreference()) {
+          currentObserver.unobserve(entry.target);
+          return;
+        }
+
         const animation = entry.target.animate(
-          [{ transform: 'translateY(12px)' }, { transform: 'translateY(0)' }],
-          { duration: 360, delay: revealDelays.get(entry.target) || 0, easing: 'ease-out' },
+          [{ transform: `translateY(${revealOffset})` }, { transform: 'translateY(0)' }],
+          { duration, delay: revealDelays.get(entry.target) || 0, easing },
         );
         animation.onfinish = () => animation.cancel();
         currentObserver.unobserve(entry.target);

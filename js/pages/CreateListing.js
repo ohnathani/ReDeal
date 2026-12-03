@@ -13,9 +13,15 @@ import { getCurrentUser } from '../data/auth.js';
 import { alert as showAlert, confirm as showConfirm } from '../components/Modal.js';
 import { requireAuth } from '../utils/auth-guard.js';
 
+const MAX_IMAGE_FILE_SIZE = 5 * 1024 * 1024;
+const MAX_IMAGE_DIMENSION = 1200;
+const ACCEPTED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
 let formDirty = false;
 let isSubmitting = false;
+let isPreparingImage = false;
 let currentUser = null;
+let selectedImage = null;
 
 /**
  * Initialize the create listing page
@@ -38,6 +44,9 @@ async function init() {
 
   // Setup form validation
   setupValidation();
+
+  // Setup item photo upload
+  setupImageUpload();
 
   // Setup form submission
   setupSubmission();
@@ -124,22 +133,15 @@ const validators = {
     return null;
   },
   location: (value) => null, // Optional
-  imageUrl: (value) => {
-    const trimmed = value.trim();
-    if (!trimmed) return null; // Optional
-    // Reject anything that could break out of an HTML attribute or smuggle markup
-    if (/[\s"'<>`\\]/u.test(trimmed)) {
-      return 'URL must not contain spaces, quotes, or angle brackets';
+  imageFile: (file) => {
+    if (!file) return null;
+    if (!ACCEPTED_IMAGE_TYPES.has(file.type)) {
+      return 'Choose a JPEG, PNG, or WebP image.';
     }
-    try {
-      const url = new URL(trimmed);
-      if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-        return 'URL must use http or https';
-      }
-      return null;
-    } catch {
-      return 'Please enter a valid URL';
+    if (file.size > MAX_IMAGE_FILE_SIZE) {
+      return 'Image must be 5 MB or smaller.';
     }
+    return null;
   },
 };
 
@@ -153,7 +155,7 @@ const fieldSelectors = {
   condition: 'input[name="condition"]:checked',
   description: '#description',
   location: '#location',
-  imageUrl: '#image-url',
+  imageFile: '#listing-image',
 };
 
 /**
@@ -164,6 +166,10 @@ function getFieldValue(fieldName) {
   const el = $(selector);
   if (!el) return '';
 
+  if (fieldName === 'imageFile') {
+    return el.files?.[0] || null;
+  }
+
   if (el.type === 'radio') {
     return el.value;
   }
@@ -171,10 +177,10 @@ function getFieldValue(fieldName) {
 }
 
 /**
- * Get error element ID for a field (handles kebab-case for imageUrl)
+ * Get error element ID for a field (handles the image file input)
  */
 function errorIdFor(fieldName) {
-  return fieldName === 'imageUrl' ? 'image-url-error' : `${fieldName}-error`;
+  return fieldName === 'imageFile' ? 'image-error' : `${fieldName}-error`;
 }
 
 /**
@@ -239,8 +245,8 @@ function validateField(fieldName, show = false) {
  * @param {boolean} [show] - Show error UI for invalid fields
  */
 function checkFormValidity(show = false) {
-  const requiredFields = ['title', 'price', 'category', 'condition', 'description', 'imageUrl'];
-  return requiredFields.map(field => validateField(field, show)).every(Boolean);
+  const fieldsToValidate = ['title', 'price', 'category', 'condition', 'description', 'imageFile'];
+  return fieldsToValidate.map(field => validateField(field, show)).every(Boolean);
 }
 
 /**
@@ -250,7 +256,7 @@ function updateSubmitButton() {
   const submitBtn = $('#submit-btn');
   if (!submitBtn) return;
 
-  const isValid = checkFormValidity() && !isSubmitting;
+  const isValid = checkFormValidity() && !isSubmitting && !isPreparingImage;
   submitBtn.disabled = !isValid;
   submitBtn.setAttribute('aria-disabled', !isValid);
 }
@@ -260,7 +266,7 @@ function updateSubmitButton() {
  */
 function setupValidation() {
   // Text inputs, textarea, select - validate on input and blur
-  const textFields = ['title', 'price', 'category', 'description', 'location', 'imageUrl'];
+  const textFields = ['title', 'price', 'category', 'description', 'location'];
 
   textFields.forEach(fieldName => {
     const selector = fieldSelectors[fieldName];
@@ -295,6 +301,120 @@ function setupValidation() {
   updateSubmitButton();
 }
 
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.addEventListener('load', () => {
+      if (typeof reader.result !== 'string') {
+        reject(new Error('Could not read the selected image.'));
+        return;
+      }
+      resolve(reader.result);
+    }, { once: true });
+    reader.addEventListener('error', () => {
+      reject(reader.error || new Error('Could not read the selected image.'));
+    }, { once: true });
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function prepareListingImage(file) {
+  if (typeof createImageBitmap !== 'function') {
+    throw new Error('Image uploads are not supported in this browser.');
+  }
+
+  const bitmap = await createImageBitmap(file);
+  try {
+    const scale = Math.min(1, MAX_IMAGE_DIMENSION / Math.max(bitmap.width, bitmap.height));
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Could not prepare the selected image.');
+
+    context.drawImage(bitmap, 0, 0, width, height);
+
+    const blob = await new Promise((resolve) => {
+      canvas.toBlob(resolve, 'image/webp', 0.82);
+    });
+    if (!blob || blob.type !== 'image/webp') {
+      throw new Error('This browser could not optimize the image. Try a newer browser.');
+    }
+
+    return { blob, dataUrl: await blobToDataUrl(blob) };
+  } finally {
+    bitmap.close();
+  }
+}
+
+function clearImagePreview() {
+  const preview = $('#image-preview');
+  const previewImage = $('#image-preview-image');
+  if (preview) preview.hidden = true;
+  if (previewImage) previewImage.removeAttribute('src');
+}
+
+function setupImageUpload() {
+  const input = $('#listing-image');
+  const preview = $('#image-preview');
+  const previewImage = $('#image-preview-image');
+  const removeButton = $('#remove-image-btn');
+  if (!input || !preview || !previewImage || !removeButton) return;
+
+  input.addEventListener('change', async () => {
+    const file = getFieldValue('imageFile');
+    formDirty = true;
+    selectedImage = null;
+    clearImagePreview();
+
+    if (!file) {
+      clearError('imageFile');
+      updateSubmitButton();
+      return;
+    }
+
+    if (!validateField('imageFile', true)) {
+      input.value = '';
+      updateSubmitButton();
+      return;
+    }
+
+    isPreparingImage = true;
+    input.disabled = true;
+    updateSubmitButton();
+
+    try {
+      selectedImage = await prepareListingImage(file);
+      previewImage.src = selectedImage.dataUrl;
+      preview.hidden = false;
+      clearError('imageFile');
+    } catch (error) {
+      input.value = '';
+      selectedImage = null;
+      showError(
+        'imageFile',
+        error.message || 'Could not process this image. Please choose another one.',
+      );
+    } finally {
+      isPreparingImage = false;
+      input.disabled = false;
+      updateSubmitButton();
+    }
+  });
+
+  removeButton.addEventListener('click', () => {
+    selectedImage = null;
+    input.value = '';
+    clearImagePreview();
+    clearError('imageFile');
+    formDirty = true;
+    updateSubmitButton();
+  });
+}
+
 /**
  * Setup form submission handler
  */
@@ -305,7 +425,7 @@ function setupSubmission() {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
 
-    if (isSubmitting) return;
+    if (isSubmitting || isPreparingImage) return;
 
     // Final validation (show errors on submit attempt)
     if (!checkFormValidity(true)) {
@@ -355,7 +475,7 @@ function setupSubmission() {
  * Build product object from form data
  */
 function buildProductObject() {
-  const { title, price, category, condition, description, location, imageUrl } = getListingValues();
+  const { title, price, category, condition, description, location, image } = getListingValues();
 
   // Generate next ID using storage.getNextId with merged products array
   const nextId = getNextId(allProducts);
@@ -377,7 +497,7 @@ function buildProductObject() {
     sellerId,
     sellerRating: 0,
     sellerReviews: 0,
-    image: imageUrl,
+    image,
     location,
     isFavorite: false,
     createdAt: new Date().toISOString(),
@@ -394,7 +514,8 @@ function getListingValues() {
     condition: getFieldValue('condition'),
     description: getFieldValue('description').trim(),
     location: getFieldValue('location').trim() || 'Philippines',
-    imageUrl: getFieldValue('imageUrl').trim() || 'assets/images/placeholder.svg',
+    image: selectedImage?.dataUrl || 'assets/images/placeholder.svg',
+    imageFile: selectedImage?.blob || null,
   };
 }
 

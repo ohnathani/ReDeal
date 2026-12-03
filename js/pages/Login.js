@@ -79,14 +79,17 @@ function validateEmail(input) {
     return false;
   }
 
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  if (!emailRegex.test(value)) {
+  if (!isValidEmail(value)) {
     showError(input, errorEl, 'Please enter a valid email address');
     return false;
   }
 
   clearError(input, errorEl);
   return true;
+}
+
+function isValidEmail(value) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 }
 
 /**
@@ -158,9 +161,13 @@ function checkFormValidity() {
  */
 function updateSubmitButton() {
   const submitBtn = $('#submit-btn');
-  if (!submitBtn) return;
+  const emailInput = $('#email');
+  const passwordInput = $('#password');
+  if (!submitBtn || !emailInput || !passwordInput) return;
 
-  const isValid = checkFormValidity();
+  const isValid = isValidEmail(emailInput.value)
+    && Boolean(passwordInput.value)
+    && !isSubmitting;
   submitBtn.disabled = !isValid;
   submitBtn.setAttribute('aria-disabled', !isValid);
 }

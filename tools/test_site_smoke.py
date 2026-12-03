@@ -160,6 +160,26 @@ def test_build_outputs():
                if not (ROOT / "dist" / route.split("?")[0]).is_file()]
     check(not missing, "production build emits all HTML routes")
     check((ROOT / "dist" / "assets").is_dir(), "production build copies static assets")
+    client_bundles = list((ROOT / "dist" / "assets").glob("*.js"))
+    secret_values = []
+    for env_file in (ROOT / ".env", ROOT / ".env.local"):
+        if not env_file.is_file():
+            continue
+        for line in env_file.read_text(encoding="utf-8").splitlines():
+            name, separator, value = line.partition("=")
+            value = value.strip().strip("\"'")
+            if separator and name.strip().startswith("VITE_") and value.startswith("sb_secret_"):
+                secret_values.append(value)
+    bundle_contents = [path.read_text(encoding="utf-8") for path in client_bundles]
+    contains_secret_key = any(
+        secret_value in bundle
+        for secret_value in secret_values
+        for bundle in bundle_contents
+    )
+    check(
+        bool(client_bundles) and not contains_secret_key,
+        "production client bundles do not include configured Supabase secret values",
+    )
     check((ROOT / "dist" / "js" / "theme-bootstrap.js").is_file(),
           "production build includes the early theme bootstrap")
     missing_theme_bootstrap = [
@@ -601,6 +621,19 @@ def test_create_listing(driver, base_url):
         "A lightly used notebook created for a listing flow test."
     )
     driver.find_element(By.ID, "location").send_keys("Test Campus")
+    driver.find_element(By.ID, "listing-image").send_keys(
+        str(ROOT / "assets" / "images" / "products" / "vintage-denim-jacket.jpg")
+    )
+    wait_for(driver, lambda current: (
+        current.find_element(By.ID, "image-preview-image").get_attribute("src")
+        or current.find_element(By.ID, "image-error").text
+    ))
+    preview_src = driver.find_element(By.ID, "image-preview-image").get_attribute("src") or ""
+    image_error = driver.find_element(By.ID, "image-error").text
+    check(
+        preview_src.startswith("data:image/webp;base64,"),
+        f"item photo is optimized for preview: {image_error}",
+    )
     submit = driver.find_element(By.ID, "submit-btn")
     wait_for(driver, lambda _current: submit.is_enabled())
     click_in_viewport(driver, submit)
@@ -609,6 +642,16 @@ def test_create_listing(driver, base_url):
     check(
         driver.find_element(By.CSS_SELECTOR, ".product-info__title").text == "Selenium Test Notebook",
         "valid listing saves and opens its product detail",
+    )
+    saved_image = driver.execute_script(
+        """
+        const products = JSON.parse(localStorage.getItem('redeal_created_products') || '[]');
+        return products.find(product => product.title === 'Selenium Test Notebook')?.image || '';
+        """
+    )
+    check(
+        saved_image.startswith("data:image/webp;base64,"),
+        "uploaded item photo is optimized and persists with the guest listing",
     )
     return driver.current_url
 
@@ -715,6 +758,21 @@ def test_marketplace(driver, base_url):
         driver.find_element(By.ID, "sort-filter").get_attribute("value") == "oldest",
         "marketplace sorting control accepts a different sort order",
     )
+
+
+def test_login_validation(driver, base_url):
+    driver.execute_script("localStorage.clear(); sessionStorage.clear();")
+    driver.get(base_url + "login.html")
+    email = wait_for(driver, EC.visibility_of_element_located((By.ID, "email")))
+    submit = driver.find_element(By.ID, "submit-btn")
+    email.send_keys("tester@example.invalid")
+    check(
+        not driver.find_element(By.ID, "password-error").is_displayed(),
+        "entering email does not show a password error before the password field is touched",
+    )
+    check(not submit.is_enabled(), "login remains disabled until both fields are complete")
+    driver.find_element(By.ID, "password").send_keys("not-a-real-password")
+    check(submit.is_enabled(), "login enables after valid email and password are entered")
 
 
 def test_login(driver, base_url):
@@ -901,6 +959,7 @@ def main():
                 not driver.find_elements(By.CSS_SELECTOR, "#root .home-skeleton"),
                 "homepage startup skeleton clears after React mounts",
             )
+            test_login_validation(driver, base_url)
             test_unauthenticated_redirects(driver, base_url)
             test_page_reveal_animations(driver, base_url)
             test_legacy_account_migration(driver, base_url)

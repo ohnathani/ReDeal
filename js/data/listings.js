@@ -1,6 +1,7 @@
 import { getSupabaseClient, isSupabaseConfigured } from './supabase.js';
 
 const LISTING_SELECT = 'id, seller_id, seller_name, title, price, category, condition, description, location, image_url, created_at';
+const LISTING_IMAGE_BUCKET = 'listing-images';
 
 function getTimeAgo(timestamp) {
   const minutes = Math.max(0, Math.floor((Date.now() - new Date(timestamp).getTime()) / 60000));
@@ -63,6 +64,28 @@ export async function createRemoteListing(listing) {
   if (authError) throw new Error(`Could not verify your account: ${authError.message}`);
   if (!authData.user) throw new Error('You must be signed in to create a listing.');
 
+  let imageUrl = null;
+  let uploadedImagePath = null;
+  if (listing.imageFile) {
+    uploadedImagePath = `${authData.user.id}/${crypto.randomUUID()}.webp`;
+    const { error: uploadError } = await supabase.storage
+      .from(LISTING_IMAGE_BUCKET)
+      .upload(uploadedImagePath, listing.imageFile, {
+        cacheControl: '3600',
+        contentType: 'image/webp',
+        upsert: false,
+      });
+
+    if (uploadError) {
+      throw new Error(`Could not upload listing image: ${uploadError.message}`);
+    }
+
+    imageUrl = supabase.storage
+      .from(LISTING_IMAGE_BUCKET)
+      .getPublicUrl(uploadedImagePath)
+      .data.publicUrl;
+  }
+
   const { data, error } = await supabase
     .from('listings')
     .insert({
@@ -73,12 +96,25 @@ export async function createRemoteListing(listing) {
       condition: listing.condition,
       description: listing.description,
       location: listing.location,
-      image_url: listing.imageUrl || null,
+      image_url: imageUrl,
     })
     .select(LISTING_SELECT)
     .single();
 
-  if (error) throw new Error(`Could not create listing: ${error.message}`);
+  if (error) {
+    if (uploadedImagePath) {
+      const { error: cleanupError } = await supabase.storage
+        .from(LISTING_IMAGE_BUCKET)
+        .remove([uploadedImagePath]);
+      if (cleanupError) {
+        throw new Error(
+          `Could not create listing: ${error.message}. Uploaded image cleanup failed: ${cleanupError.message}`,
+        );
+      }
+    }
+    throw new Error(`Could not create listing: ${error.message}`);
+  }
+
   return toProduct(data);
 }
 

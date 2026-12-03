@@ -7,6 +7,7 @@ const root = dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
   base: './',
+  envDir: root,
   publicDir: false,
   plugins: [{
     name: 'copy-static-assets',

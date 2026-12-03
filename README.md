@@ -59,11 +59,11 @@ Install Node.js 20.19+ (or 22.12+).
    cd "ReDeal CMSC 3"
    ```
 
-2. Create a Supabase project, then run both SQL files in `supabase/migrations/` in filename order in the Supabase SQL Editor. Supabase Auth owns the `auth.users` table; the first migration adds private `profiles` and public listings with seller-name snapshots, and the second adds favorites, cart items, requests, conversations, messages, and preferences.
+2. Create a Supabase project, then run all three SQL files in `supabase/migrations/` in filename order in the Supabase SQL Editor. Supabase Auth owns the `auth.users` table; the first migration adds private `profiles` and public listings with seller-name snapshots, the second adds favorites, cart items, requests, conversations, messages, and preferences, and the third creates the public listing-image bucket with owner-scoped upload and cleanup policies.
 
 3. In Supabase Auth settings, set the site URL and add the local and deployed app URLs to the allowed redirect URLs. Sign-up may require email confirmation, depending on the project’s Auth settings.
 
-4. Copy `.env.example` to `.env.local` and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` using the project URL and public anon/publishable key. Never use a `service_role` key in this frontend.
+4. Copy `.env.example` to the project root as `.env` or `.env.local` and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` using the project URL and publishable key. Vite loads both files automatically, with `.env.local` taking precedence. Never use a Supabase secret or `service_role` key in this frontend.
 
 5. Install dependencies and start the Vite development server:
    ```bash

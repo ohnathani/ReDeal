@@ -7,10 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- New listings accept validated item-photo uploads with previews; authenticated photos use Supabase Storage and guest photos persist locally
+
+### Changed
+- Supabase browser configuration now uses the publishable key and supports project-root `.env` as well as `.env.local` (which takes precedence)
+
 ### 2026-12-02 — Supabase accounts and listings foundation
 
 #### Added
-- **Supabase client and schema** — browser configuration via `.env.local` plus RLS-protected `profiles` and `listings` tables, profile creation trigger, and ownership policies
+- **Supabase client and schema** — browser configuration via `.env` or `.env.local` plus RLS-protected `profiles` and `listings` tables, profile creation trigger, and ownership policies
 - **Supabase authentication** — account creation, sign-in, session restoration, profile edits, and logout; existing local account passwords are removed during migration while non-password profile details are retained and users are notified
 - **Remote listings** — authenticated listing creation and active-listing reads on the homepage, marketplace, product detail, profile, and cart, while retaining sample catalog data
 - **Setup documentation** — project, migration, redirect URL, and environment variable instructions
