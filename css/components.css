@@ -228,6 +228,7 @@
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
   font-size: var(--text-base);
   font-weight: 600;
@@ -1267,10 +1268,6 @@
   }
 }
 
-.marketplace-grid-section {
-  /* Grid styles handled by .grid utility classes */
-}
-
 /* === Homepage Sections === */
 .scroll-progress {
   position: fixed;
@@ -1855,10 +1852,6 @@
   .recent-listings .marketplace-grid-section {
     padding: var(--space-lg);
   }
-}
-
-.marketplace-grid-section {
-  /* Grid styles handled by .grid utility classes */
 }
 
 /* Trust Section */
