@@ -694,6 +694,112 @@ def test_product_actions(driver, base_url, product_url):
         "created listing remains available at its generated product URL",
     )
 
+def test_message_seller(driver, base_url):
+    driver.get(base_url + "product.html?id=1")
+    wait_for(driver, EC.visibility_of_element_located(
+        (By.CSS_SELECTOR, ".product-info__title")
+    ))
+    driver.execute_script(
+        "sessionStorage.setItem('redeal_active_conversation', 'c_2');"
+    )
+    message_button = driver.find_element(By.CSS_SELECTOR, '[data-action="message-seller"]')
+    click_in_viewport(driver, message_button)
+    wait_for(driver, lambda current: "messages.html" in current.current_url)
+    wait_for(driver, EC.visibility_of_element_located((By.CSS_SELECTOR, ".chat--thread-open")))
+    check(
+        driver.find_element(By.ID, "thread-name").text == "Arjay Cedigo"
+        and driver.find_element(By.ID, "thread-product-title").text == "Vintage Denim Jacket"
+        and "id=1" in driver.find_element(By.ID, "thread-product").get_attribute("href"),
+        "Message Seller opens the seller's product-specific conversation",
+    )
+    check(
+        driver.execute_script(
+            "return sessionStorage.getItem('redeal_active_conversation') === 'c_1';"
+        ),
+        "product conversation takes priority over the previously opened chat",
+    )
+    driver.get(base_url + "messages.html?request=req_seed_1")
+    wait_for(driver, EC.visibility_of_element_located((By.CSS_SELECTOR, ".chat--thread-open")))
+    check(
+        driver.find_element(By.ID, "thread-name").text == "Maria S."
+        and driver.find_element(By.ID, "thread-product-title").text == "Calculus textbook (Stewart)"
+        and driver.find_element(By.ID, "thread-product").get_attribute("href").endswith("requests.html"),
+        "request conversations keep their request context in the thread",
+    )
+
+def test_manage_own_listing(driver, base_url, product_url):
+    listing_id = parse_qs(urlparse(product_url).query)["id"][0]
+    driver.get(base_url + "profile.html")
+    wait_for(driver, EC.visibility_of_element_located((By.ID, "profile-content")))
+    listing = wait_for(driver, EC.visibility_of_element_located(
+        (By.CSS_SELECTOR, ".profile-listing")
+    ))
+    edit_link = listing.find_element(By.CSS_SELECTOR, '[data-action="edit-listing"]')
+    check(
+        f"edit={listing_id}" in edit_link.get_attribute("href"),
+        "profile shows edit and remove controls for the user's listing",
+    )
+    click_in_viewport(driver, edit_link)
+    wait_for(driver, lambda current: (
+        "create-listing.html" in current.current_url
+        and f"edit={listing_id}" in current.current_url
+    ))
+    title_input = wait_for(driver, EC.visibility_of_element_located((By.ID, "title")))
+    check(
+        title_input.get_attribute("value") == "Selenium Test Notebook",
+        "edit form loads the owned listing's existing values",
+    )
+    title_input.clear()
+    title_input.send_keys("Selenium Updated Notebook")
+    save_button = driver.find_element(By.ID, "submit-btn")
+    wait_for(driver, lambda _current: save_button.is_enabled())
+    click_in_viewport(driver, save_button)
+    wait_for(driver, lambda current: (
+        "product.html" in current.current_url
+        and f"id={listing_id}" in current.current_url
+    ))
+    wait_for(driver, EC.text_to_be_present_in_element(
+        (By.CSS_SELECTOR, ".product-info__title"), "Selenium Updated Notebook"
+    ))
+    check(True, "listing edits save and appear on the product page")
+
+    driver.get(base_url + "profile.html")
+    wait_for(driver, EC.visibility_of_element_located((By.ID, "profile-content")))
+    remove_button = wait_for(driver, EC.element_to_be_clickable((
+        By.CSS_SELECTOR,
+        f'[data-action="remove-listing"][data-listing-id="{listing_id}"]',
+    )))
+    click_in_viewport(driver, remove_button)
+    wait_for(driver, EC.visibility_of_element_located((By.CSS_SELECTOR, ".modal-overlay")))
+    driver.find_element(
+        By.XPATH,
+        "//div[contains(@class,'modal__footer')]//button[normalize-space()='Remove Listing']",
+    ).click()
+    wait_for(driver, lambda current: not current.find_elements(
+        By.CSS_SELECTOR,
+        f'[data-action="remove-listing"][data-listing-id="{listing_id}"]',
+    ))
+    check(
+        driver.execute_script(
+            "return !JSON.parse(localStorage.getItem('redeal_created_products') || '[]')"
+            ".some(product => String(product.id) === arguments[0]);",
+            listing_id,
+        ),
+        "removing a listing deletes it from the user's saved listings",
+    )
+
+    driver.get(base_url + "create-listing.html?edit=1")
+    wait_for(driver, EC.visibility_of_element_located((By.CSS_SELECTOR, ".modal-overlay")))
+    driver.find_element(
+        By.XPATH,
+        "//div[contains(@class,'modal__footer')]//button[normalize-space()='OK']",
+    ).click()
+    wait_for(driver, lambda current: (
+        "profile.html" in current.current_url
+        and "my-listings-section" in current.current_url
+    ))
+    check(True, "edit route rejects listings that do not belong to the current user")
+
 
 def test_messages(driver, base_url):
     driver.get(base_url + "messages.html")
@@ -765,6 +871,10 @@ def test_login_validation(driver, base_url):
     driver.get(base_url + "login.html")
     email = wait_for(driver, EC.visibility_of_element_located((By.ID, "email")))
     submit = driver.find_element(By.ID, "submit-btn")
+    check(
+        driver.find_element(By.ID, "remember-me").is_selected(),
+        "login persistence is enabled by default",
+    )
     email.send_keys("tester@example.invalid")
     check(
         not driver.find_element(By.ID, "password-error").is_displayed(),
@@ -967,6 +1077,8 @@ def main():
             test_requests(driver, base_url)
             product_url = test_create_listing(driver, base_url)
             test_product_actions(driver, base_url, product_url)
+            test_message_seller(driver, base_url)
+            test_manage_own_listing(driver, base_url, product_url)
             test_messages(driver, base_url)
             test_marketplace(driver, base_url)
             test_login(driver, base_url)

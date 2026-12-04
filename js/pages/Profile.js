@@ -8,13 +8,15 @@ import { $, createElement } from '../utils/dom.js';
 import { onReady } from '../utils/events.js';
 import { requireAuth } from '../utils/auth-guard.js';
 import { getCurrentUser, logout, updateUser } from '../data/auth.js';
-import { fetchRemoteListings } from '../data/listings.js';
+import { deleteRemoteListing, fetchRemoteListings } from '../data/listings.js';
 import { mergeRemoteProducts } from '../data/products.js';
 import { getFavorites } from '../utils/favorites.js';
 import { products } from '../data/products.js';
 import { ProductCard } from '../components/Card.js';
+import { deleteCreatedProduct } from '../data/storage.js';
 import { alert, confirm } from '../components/Modal.js';
 import { initHeader, setCurrentPage } from '../components/Header.js';
+import { showToast } from '../utils/toast.js';
 
 let currentUser = null;
 
@@ -210,7 +212,21 @@ async function loadMyListings() {
     const listing = createElement('div', { class: 'profile-listing' },
       createElement('span', { class: `profile-listing__status${isSold ? ' profile-listing__status--sold' : ''}` },
         isSold ? 'Sold' : 'Active'),
-      card.render());
+      card.render(),
+      createElement('div', { class: 'profile-listing__actions' }, [
+        createElement('a', {
+          class: 'btn btn--secondary btn--sm',
+          href: `create-listing.html?edit=${encodeURIComponent(product.id)}`,
+          'aria-label': `Edit ${product.title}`,
+          dataset: { action: 'edit-listing' },
+        }, 'Edit'),
+        createElement('button', {
+          class: 'btn btn--secondary btn--sm profile-listing__remove',
+          type: 'button',
+          'aria-label': `Remove ${product.title}`,
+          dataset: { action: 'remove-listing', listingId: product.id },
+        }, 'Remove'),
+      ]));
     grid.appendChild(listing);
   });
 }
@@ -260,11 +276,77 @@ function setupEventListeners() {
   const logoutBtn = $('#logout-btn');
   logoutBtn?.addEventListener('click', handleLogout);
 
+  $('#my-listings-grid')?.addEventListener('click', handleListingAction);
+
   // Listen for favorites changes
   window.addEventListener('favorites:changed', () => {
     loadStats();
     loadFavorites();
   });
+}
+
+async function handleListingAction(event) {
+  const button = event.target instanceof Element
+    ? event.target.closest('[data-action="remove-listing"]')
+    : null;
+  if (!button) return;
+
+  const product = products.find(item =>
+    String(item.id) === button.dataset.listingId &&
+    String(item.sellerId) === String(currentUser?.id)
+  );
+  if (!product) {
+    await alert({
+      title: 'Listing Unavailable',
+      message: 'This listing is no longer available in your account.',
+    });
+    await loadMyListings();
+    return;
+  }
+
+  const confirmed = await confirm({
+    title: 'Remove Listing',
+    message: `Remove "${product.title}"? This cannot be undone.`,
+    confirmLabel: 'Remove Listing',
+    cancelLabel: 'Keep Listing',
+    variant: 'danger',
+  });
+  if (!confirmed) return;
+
+  button.disabled = true;
+  try {
+    let cleanupError = null;
+    if (currentUser.isDemo) {
+      if (!deleteCreatedProduct(product.id, currentUser.id)) {
+        throw new Error('This listing was not found or does not belong to your account.');
+      }
+    } else {
+      ({ cleanupError } = await deleteRemoteListing(product.id));
+    }
+
+    const index = products.findIndex(item =>
+      String(item.id) === String(product.id) &&
+      String(item.sellerId) === String(currentUser.id)
+    );
+    if (index !== -1) products.splice(index, 1);
+    loadStats();
+    await loadMyListings();
+    showToast('Listing removed.');
+
+    if (cleanupError) {
+      await alert({
+        title: 'Listing Removed',
+        message: `The listing was removed, but its photo could not be deleted: ${cleanupError}`,
+      });
+    }
+  } catch (error) {
+    console.error('Could not remove listing:', error);
+    await alert({
+      title: 'Could Not Remove Listing',
+      message: error.message || 'Please try again.',
+    });
+    if (button.isConnected) button.disabled = false;
+  }
 }
 
 /**

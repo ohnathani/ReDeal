@@ -8,6 +8,7 @@ import {
   loadRequests,
   saveRequests,
   fetchRemoteRequests,
+  subscribeToRemoteRequests,
   createRemoteRequest,
   deleteRemoteRequest,
   REQUEST_CATEGORIES as CATEGORIES,
@@ -25,6 +26,7 @@ const FIELDS = {
 };
 
 const state = { user: null, requests: [], category: 'All', query: '', highlightId: null, remote: false };
+let unsubscribeRemoteRequests = null;
 
 /* ---------- Data ---------- */
 const persist = () => {
@@ -89,6 +91,16 @@ function setStatus(message) {
   $('#request-status').textContent = message;
   window.clearTimeout(statusTimer);
   statusTimer = window.setTimeout(() => { $('#request-status').textContent = ''; }, 4000);
+}
+
+async function refreshRemoteRequests() {
+  try {
+    state.requests = await fetchRemoteRequests();
+    render();
+  } catch (error) {
+    console.error('Could not sync requests:', error);
+    setStatus(error.message || 'Requests could not be refreshed.');
+  }
 }
 
 /* ---------- Form ---------- */
@@ -238,6 +250,24 @@ async function init() {
   setupList();
   renderChips();
   render();
+  if (state.remote) {
+    unsubscribeRemoteRequests = subscribeToRemoteRequests(
+      () => { void refreshRemoteRequests(); },
+      (status, error) => {
+        if (status === 'SUBSCRIBED') {
+          setStatus('Live request updates connected.');
+          void refreshRemoteRequests();
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          console.error('Live request connection failed:', error);
+          setStatus('Live request updates are unavailable. Refresh to sync.');
+        }
+      },
+    );
+    window.addEventListener('pagehide', () => {
+      unsubscribeRemoteRequests?.();
+      unsubscribeRemoteRequests = null;
+    }, { once: true });
+  }
 }
 
 onReady(() => {

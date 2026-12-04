@@ -569,66 +569,12 @@ function handleFavoriteToggle(event, button) {
 }
 
 /**
- * Handle Message Seller
+ * Open a listing-specific conversation with the seller
  */
-function handleMessageSeller(event, button) {
+function handleMessageSeller() {
   if (!currentProduct) return;
 
-  const modal = new Modal({
-    title: 'Message Seller',
-    content: `
-      <div class="prototype-badge">Prototype — Messaging not connected</div>
-      <p style="margin-bottom: var(--space-md); color: var(--color-text-secondary);">
-        This is a prototype. The messaging feature is not yet connected to a backend.
-      </p>
-      <p style="margin-bottom: var(--space-md); color: var(--color-text-secondary);">
-        You would be messaging <strong>${escapeHtml(currentProduct.sellerName)}</strong> about <strong>"${escapeHtml(currentProduct.title)}"</strong>.
-      </p>
-      <form id="message-form">
-        <div class="form-group">
-          <label for="message-input" class="form-label">Your Message</label>
-          <textarea id="message-input" class="form-textarea" rows="4" placeholder="Hi, I'm interested in this item..." required></textarea>
-          <span class="form-hint">Your message will be sent when messaging is implemented.</span>
-        </div>
-      </form>
-    `,
-    actions: [
-      { label: 'Cancel', variant: 'btn--secondary' },
-      { label: 'Send Message', variant: 'btn--primary', primary: true, handler: (modalInstance) => {
-        const input = modalInstance.modal.querySelector('textarea');
-        const text = (input?.value ?? '').trim();
-
-        if (!text) {
-          return false;
-        }
-
-        modalInstance.close().then(() => {
-          requestAnimationFrame(() => {
-            alert({
-              title: 'Message Sent',
-              message: 'Your message has been sent to the seller. (Prototype — no backend.)',
-            }).then(() => {
-              if (button?.isConnected) button.focus();
-            });
-          });
-        });
-
-        return false;
-      }}
-    ],
-  });
-
-  modal.open();
-
-  // Enable send button when message has content (initially disabled)
-  const messageInput = $('#message-input');
-  const sendBtn = $$('.modal__footer .btn--primary')[0];
-  if (messageInput && sendBtn) {
-    sendBtn.disabled = true;
-    messageInput.addEventListener('input', () => {
-      sendBtn.disabled = !messageInput.value.trim();
-    });
-  }
+  window.location.href = `messages.html?product=${encodeURIComponent(String(currentProduct.id))}`;
 }
 
 /**

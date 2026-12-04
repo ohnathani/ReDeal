@@ -9,9 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - New listings accept validated item-photo uploads with previews; authenticated photos use Supabase Storage and guest photos persist locally
+- Sellers can edit and remove their own listings from Profile; remote listing ownership is enforced by Supabase row-level security
+- Message Seller opens the matching Messages conversation with the listing attached as product context
+- Signed-in requests, conversations, and messages now sync live through Supabase Realtime; messages update in both the inbox and floating chat
 
 ### Changed
 - Supabase browser configuration now uses the publishable key and supports project-root `.env` as well as `.env.local` (which takes precedence)
+- Login now remembers Supabase sessions by default; unchecking Remember me limits the session to the current tab
 
 ### 2026-12-02 — Supabase accounts and listings foundation
 

@@ -8,7 +8,7 @@ A static frontend project for CMSC 3 coursework. The homepage is built with Reac
 - Mobile-first responsive design (verified at 1440/1280/1024/768/390/360)
 - Accessible (WCAG 2.1 AA: 44×44px touch targets, skip links, one visible h1 per page, AA contrast)
 - React-powered homepage with shared catalog data and browser-cached account state
-- Supabase-backed accounts, profiles, listings, favorites, cart, requests, messages, and preferences (requires project schema/configuration)
+- Supabase-backed accounts, profiles, owner-managed listings, favorites, cart, requests, messages, and preferences (requires project schema/configuration)
 - Signup links to readable Terms of Service and Privacy Policy prototype disclosures
 - Homepage scroll progress and motion-aware staggered reveals
 - Real local photo library (homepage category chips + product photos; sources in `IMAGE_SOURCES.md`, zero external image requests)
@@ -59,7 +59,7 @@ Install Node.js 20.19+ (or 22.12+).
    cd "ReDeal CMSC 3"
    ```
 
-2. Create a Supabase project, then run all three SQL files in `supabase/migrations/` in filename order in the Supabase SQL Editor. Supabase Auth owns the `auth.users` table; the first migration adds private `profiles` and public listings with seller-name snapshots, the second adds favorites, cart items, requests, conversations, messages, and preferences, and the third creates the public listing-image bucket with owner-scoped upload and cleanup policies.
+2. Create a Supabase project, then run all four SQL files in `supabase/migrations/` in filename order in the Supabase SQL Editor. Supabase Auth owns the `auth.users` table; the first migration adds private `profiles` and public listings with seller-name snapshots, the second adds favorites, cart items, requests, conversations, messages, and preferences, the third creates the public listing-image bucket with owner-scoped upload and cleanup policies, and the fourth enables Realtime events for requests, conversations, and messages.
 
 3. In Supabase Auth settings, set the site URL and add the local and deployed app URLs to the allowed redirect URLs. Sign-up may require email confirmation, depending on the project’s Auth settings.
 

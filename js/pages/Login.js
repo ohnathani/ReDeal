@@ -196,7 +196,7 @@ function setupSubmission() {
     try {
       const email = $('#email').value.trim();
       const password = $('#password').value;
-      const rememberMe = $('#remember-me')?.checked ?? false;
+      const rememberMe = $('#remember-me')?.checked ?? true;
 
       await loginUser({ email, password, rememberMe });
 

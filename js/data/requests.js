@@ -61,6 +61,25 @@ export async function fetchRemoteRequests() {
   return data.map(toRequest);
 }
 
+export function subscribeToRemoteRequests(onChange, onStatus) {
+  if (!isSupabaseConfigured) throw new Error('Supabase is not configured.');
+
+  const supabase = getSupabaseClient();
+  const channelId = Math.random().toString(36).slice(2, 9);
+  const channel = supabase
+    .channel(`requests:${channelId}`)
+    .on('postgres_changes', {
+      event: '*',
+      schema: 'public',
+      table: 'requests',
+    }, onChange)
+    .subscribe(onStatus);
+
+  return () => {
+    void supabase.removeChannel(channel);
+  };
+}
+
 export async function createRemoteRequest(request) {
   const supabase = getSupabaseClient();
   const { data: authData, error: authError } = await supabase.auth.getUser();

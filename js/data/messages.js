@@ -10,8 +10,10 @@ export function makeMessage(from, text) {
 }
 
 function conversationFromProduct(product, messages = [], unread = 0) {
+  const contextType = product.contextType || 'listing';
   return {
-    id: `c_${product.id}`,
+    id: contextType === 'request' ? `c_request_${product.id}` : `c_${product.id}`,
+    contextType,
     productId: product.id,
     name: product.sellerName || 'Seller',
     initials: product.sellerInitials || '?',
@@ -59,7 +61,9 @@ export function loadConversations(userId) {
 
 // Returns the existing conversation for a product, or creates one at the top of the list.
 export function startConversation(list, product) {
-  const id = `c_${product.id}`;
+  const id = product.contextType === 'request'
+    ? `c_request_${product.id}`
+    : `c_${product.id}`;
   let conv = list.find((c) => c.id === id);
   if (!conv) {
     conv = conversationFromProduct(product);
@@ -116,6 +120,30 @@ export async function fetchRemoteConversations(userId) {
       }));
     return mapRemoteConversation(conversation, messages, userId);
   });
+}
+
+export function subscribeToRemoteMessages(userId, onChange, onStatus) {
+  if (!isSupabaseConfigured) throw new Error('Supabase is not configured.');
+
+  const supabase = getSupabaseClient();
+  const channelId = Math.random().toString(36).slice(2, 9);
+  const channel = supabase
+    .channel(`messages:${userId}:${channelId}`)
+    .on('postgres_changes', {
+      event: 'INSERT',
+      schema: 'public',
+      table: 'conversations',
+    }, (payload) => onChange({ type: 'conversation', record: payload.new }))
+    .on('postgres_changes', {
+      event: 'INSERT',
+      schema: 'public',
+      table: 'messages',
+    }, (payload) => onChange({ type: 'message', record: payload.new }))
+    .subscribe(onStatus);
+
+  return () => {
+    void supabase.removeChannel(channel);
+  };
 }
 
 export async function startRemoteConversation(target) {
