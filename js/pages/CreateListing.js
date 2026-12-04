@@ -5,10 +5,15 @@
 
 import { $, $$, createElement, escapeHtml } from '../utils/dom.js';
 import { onReady, delegate } from '../utils/events.js';
-import { categories, conditions, getCategoryName, getConditionName } from '../data/categories.js';
-import { products as allProducts } from '../data/products.js';
-import { createRemoteListing } from '../data/listings.js';
-import { addCreatedProduct, getNextId } from '../data/storage.js';
+import { categories, conditions } from '../data/categories.js';
+import { parseProductPrice, products as allProducts } from '../data/products.js';
+import { createRemoteListing, fetchRemoteListing, updateRemoteListing } from '../data/listings.js';
+import {
+  addCreatedProduct,
+  getCreatedProductsByUser,
+  getNextId,
+  updateCreatedProduct,
+} from '../data/storage.js';
 import { getCurrentUser } from '../data/auth.js';
 import { alert as showAlert, confirm as showConfirm } from '../components/Modal.js';
 import { requireAuth } from '../utils/auth-guard.js';
@@ -22,13 +27,17 @@ let isSubmitting = false;
 let isPreparingImage = false;
 let currentUser = null;
 let selectedImage = null;
+let editingListing = null;
+let imageRemoveRequested = false;
 
 /**
  * Initialize the create listing page
  */
 async function init() {
   // Require authentication
-  currentUser = await requireAuth({ redirectTo: 'create-listing.html' });
+  currentUser = await requireAuth({
+    redirectTo: `create-listing.html${window.location.search}`,
+  });
   if (!currentUser) {
     // Redirect handled by requireAuth
     return;
@@ -41,6 +50,21 @@ async function init() {
 
   // Render condition radio buttons
   renderConditions();
+
+  const editId = new URLSearchParams(window.location.search).get('edit');
+  if (editId) {
+    try {
+      editingListing = await getListingForEditing(editId);
+      populateListingForm(editingListing);
+    } catch (error) {
+      await showAlert({
+        title: 'Listing Unavailable',
+        message: error.message || 'This listing could not be loaded.',
+      });
+      window.location.href = 'profile.html#my-listings-section';
+      return;
+    }
+  }
 
   // Setup form validation
   setupValidation();
@@ -56,6 +80,40 @@ async function init() {
 
   // Setup beforeunload warning
   setupBeforeUnload();
+}
+
+async function getListingForEditing(id) {
+  const listing = currentUser.isDemo
+    ? getCreatedProductsByUser(currentUser.id).find(product => String(product.id) === id)
+    : await fetchRemoteListing(id);
+
+  if (!listing || String(listing.sellerId) !== String(currentUser.id)) {
+    throw new Error('You can only edit listings in your account.');
+  }
+  return listing;
+}
+
+function populateListingForm(listing) {
+  $('#title').value = listing.title;
+  $('#price').value = String(parseProductPrice(listing.price));
+  $('#category').value = listing.category;
+  $('#description').value = listing.description;
+  $('#location').value = listing.location || 'Philippines';
+  $$('input[name="condition"]').forEach(input => {
+    input.checked = input.value === listing.condition;
+  });
+
+  const image = listing.image && listing.image !== 'assets/images/placeholder.svg'
+    ? listing.image
+    : null;
+  if (image) {
+    $('#image-preview-image').src = image;
+    $('#image-preview').hidden = false;
+  }
+
+  $('#create-listing-heading').textContent = 'Edit Your Listing';
+  $('#submit-btn').textContent = 'Save Changes';
+  document.title = 'Edit Listing — ReDeal';
 }
 
 /**
@@ -368,7 +426,7 @@ function setupImageUpload() {
     const file = getFieldValue('imageFile');
     formDirty = true;
     selectedImage = null;
-    clearImagePreview();
+    if (!editingListing || imageRemoveRequested) clearImagePreview();
 
     if (!file) {
       clearError('imageFile');
@@ -388,12 +446,21 @@ function setupImageUpload() {
 
     try {
       selectedImage = await prepareListingImage(file);
+      imageRemoveRequested = false;
       previewImage.src = selectedImage.dataUrl;
       preview.hidden = false;
       clearError('imageFile');
     } catch (error) {
       input.value = '';
       selectedImage = null;
+      if (
+        editingListing?.image &&
+        editingListing.image !== 'assets/images/placeholder.svg' &&
+        !imageRemoveRequested
+      ) {
+        previewImage.src = editingListing.image;
+        preview.hidden = false;
+      }
       showError(
         'imageFile',
         error.message || 'Could not process this image. Please choose another one.',
@@ -407,6 +474,7 @@ function setupImageUpload() {
 
   removeButton.addEventListener('click', () => {
     selectedImage = null;
+    imageRemoveRequested = Boolean(editingListing);
     input.value = '';
     clearImagePreview();
     clearError('imageFile');
@@ -439,32 +507,56 @@ function setupSubmission() {
     const submitBtn = $('#submit-btn');
     if (submitBtn) {
       submitBtn.classList.add('btn--loading');
-      submitBtn.textContent = 'Creating...';
+      submitBtn.textContent = editingListing ? 'Saving...' : 'Creating...';
       submitBtn.disabled = true;
     }
 
     try {
       let product;
-      if (currentUser.isDemo) {
+      const listing = getListingValues();
+      if (editingListing && currentUser.isDemo) {
+        product = updateCreatedProduct(editingListing.id, currentUser.id, {
+          title: listing.title,
+          price: `₱${listing.price.toLocaleString()}`,
+          category: listing.category,
+          condition: listing.condition,
+          description: listing.description,
+          location: listing.location,
+          image: listing.image,
+        });
+        if (!product) throw new Error('You can only edit listings in your account.');
+      } else if (editingListing) {
+        const result = await updateRemoteListing({
+          ...listing,
+          id: editingListing.id,
+        });
+        product = result.product;
+        if (result.cleanupError) {
+          await showAlert({
+            title: 'Listing Updated',
+            message: `Your listing was updated, but its previous photo could not be deleted: ${result.cleanupError}`,
+          });
+        }
+      } else if (currentUser.isDemo) {
         product = buildProductObject();
         addCreatedProduct(product);
       } else {
-        product = await createRemoteListing(getListingValues());
+        product = await createRemoteListing(listing);
       }
 
       // Redirect to product detail page
       formDirty = false; // Prevent beforeunload warning
       window.location.href = `product.html?id=${product.id}`;
     } catch (error) {
-      console.error('Failed to create listing:', error);
+      console.error(`Failed to ${editingListing ? 'update' : 'create'} listing:`, error);
       await showAlert({
-        title: 'Error',
-        message: error.message || 'Failed to create listing. Please try again.',
+        title: editingListing ? 'Could Not Update Listing' : 'Could Not Create Listing',
+        message: error.message || 'Could not save your listing. Please try again.',
       });
       isSubmitting = false;
       if (submitBtn) {
         submitBtn.classList.remove('btn--loading');
-        submitBtn.textContent = 'Create Listing';
+        submitBtn.textContent = editingListing ? 'Save Changes' : 'Create Listing';
         updateSubmitButton();
       }
     }
@@ -514,8 +606,13 @@ function getListingValues() {
     condition: getFieldValue('condition'),
     description: getFieldValue('description').trim(),
     location: getFieldValue('location').trim() || 'Philippines',
-    image: selectedImage?.dataUrl || 'assets/images/placeholder.svg',
+    image: selectedImage?.dataUrl || (
+      editingListing && !imageRemoveRequested
+        ? editingListing.image
+        : 'assets/images/placeholder.svg'
+    ),
     imageFile: selectedImage?.blob || null,
+    removeImage: Boolean(editingListing && imageRemoveRequested && !selectedImage),
   };
 }
 
@@ -536,11 +633,15 @@ function setupCancel() {
         variant: 'secondary',
       }).then(confirmed => {
         if (confirmed) {
-          window.location.href = 'marketplace.html';
+          window.location.href = editingListing
+            ? 'profile.html#my-listings-section'
+            : 'marketplace.html';
         }
       });
     } else {
-      window.location.href = 'marketplace.html';
+      window.location.href = editingListing
+        ? 'profile.html#my-listings-section'
+        : 'marketplace.html';
     }
   });
 }

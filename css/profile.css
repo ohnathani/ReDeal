@@ -235,6 +235,26 @@
   flex: 1;
 }
 
+.profile-listing__actions {
+  display: flex;
+  gap: var(--space-sm);
+}
+
+.profile-listing__actions .btn {
+  min-height: 44px;
+  flex: 1;
+}
+
+.profile-listing__remove {
+  border-color: var(--color-error);
+  color: var(--color-error);
+}
+
+.profile-listing__remove:hover {
+  background: var(--color-error);
+  color: var(--color-surface);
+}
+
 .profile-section__content .empty-state {
   padding: var(--space-xl) var(--space-md);
   text-align: center;

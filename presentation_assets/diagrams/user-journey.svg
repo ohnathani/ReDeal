@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="430" viewBox="0 0 1500 430">
+<style>
+text{font-family:Aptos,Arial,sans-serif;fill:#191522}
+.small{font-size:17px;fill:#6B6675}.head{font-size:22px;font-weight:700}
+.box{fill:#fff;stroke:#EAE7F0;stroke-width:2}.violet{fill:#EEE7FF}
+.dark{fill:#321078}.white{fill:#fff;font-size:19px;font-weight:700}
+.accent{fill:#5E17EB}.line{stroke:#5E17EB;stroke-width:3;fill:none;marker-end:url(#arrow)}
+</style>
+<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#5E17EB"/></marker></defs>
+
+<rect width="1500" height="430" rx="26" fill="#F7F6FA"/><text x="42" y="60" class="head">Buyer journey · current prototype</text>
+<g><rect class="box" x="38" y="156" width="230" height="150" rx="18"/><circle cx="153" cy="142" r="27" class="accent"/><text x="153" y="149" class="white" text-anchor="middle">1</text><text x="153" y="220" class="head" text-anchor="middle">Home</text><text x="153" y="257" class="small" text-anchor="middle">Items + categories</text></g>
+<path class="line" d="M277 230H319"/>
+<g><rect class="box" x="333" y="156" width="230" height="150" rx="18"/><circle cx="448" cy="142" r="27" class="accent"/><text x="448" y="149" class="white" text-anchor="middle">2</text><text x="448" y="220" class="head" text-anchor="middle">Marketplace</text><text x="448" y="257" class="small" text-anchor="middle">Browse + search</text></g>
+<path class="line" d="M572 230H614"/>
+<g><rect class="box" x="628" y="156" width="230" height="150" rx="18"/><circle cx="743" cy="142" r="27" class="accent"/><text x="743" y="149" class="white" text-anchor="middle">3</text><text x="743" y="220" class="head" text-anchor="middle">Narrow</text><text x="743" y="257" class="small" text-anchor="middle">Filter + sort</text></g>
+<path class="line" d="M867 230H909"/>
+<g><rect class="box" x="923" y="156" width="230" height="150" rx="18"/><circle cx="1038" cy="142" r="27" class="accent"/><text x="1038" y="149" class="white" text-anchor="middle">4</text><text x="1038" y="220" class="head" text-anchor="middle">Details</text><text x="1038" y="257" class="small" text-anchor="middle">Item + seller</text></g>
+<path class="line" d="M1162 230H1204"/>
+<g><rect class="violet" x="1218" y="156" width="244" height="150" rx="18"/><circle cx="1340" cy="142" r="27" fill="#20C997"/><text x="1340" y="149" class="white" text-anchor="middle">5</text><text x="1340" y="220" class="head" text-anchor="middle">Choose</text><text x="1340" y="257" class="small" text-anchor="middle">Favorite · cart · message</text></g>
+</svg>

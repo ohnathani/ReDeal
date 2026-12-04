@@ -5,9 +5,11 @@ import {
   makeMessage,
   markRemoteConversationRead,
   saveConversations,
+  subscribeToRemoteMessages,
   sendRemoteMessage,
 } from '../data/messages.js';
 import { isSupabaseConfigured } from '../data/supabase.js';
+import { getSettings } from '../data/settings.js';
 import { showToast } from '../utils/toast.js';
 
 const MAX_LENGTH = 500;
@@ -49,6 +51,8 @@ class MessageDock {
     this.initialized = false;
     this.destroyed = false;
     this.loadVersion = 0;
+    this.unsubscribeRemoteMessages = null;
+    this.realtimeWarningShown = false;
 
     this.handleClick = this.handleClick.bind(this);
     this.handleInput = this.handleInput.bind(this);
@@ -71,6 +75,9 @@ class MessageDock {
     }
 
     this.initialized = true;
+    this.unsubscribeRemoteMessages?.();
+    this.unsubscribeRemoteMessages = null;
+    this.realtimeWarningShown = false;
     this.user = user;
     this.remote = remote;
     this.loadVersion += 1;
@@ -111,11 +118,27 @@ class MessageDock {
         this.loading = false;
         this.render();
       });
+
+    if (remote) {
+      this.unsubscribeRemoteMessages = subscribeToRemoteMessages(
+        user.id,
+        (event) => { void this.refreshRemoteConversations(event, version, user.id); },
+        (status, error) => {
+          if ((status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') && !this.realtimeWarningShown) {
+            this.realtimeWarningShown = true;
+            console.error('Live message connection failed:', error);
+            showToast('Live message updates are unavailable. Refresh to sync your messages.');
+          }
+        },
+      );
+    }
   }
 
   destroy() {
     this.destroyed = true;
     this.loadVersion += 1;
+    this.unsubscribeRemoteMessages?.();
+    this.unsubscribeRemoteMessages = null;
     this.container.removeEventListener('click', this.handleClick);
     this.container.removeEventListener('input', this.handleInput);
     this.container.removeEventListener('submit', this.handleSubmit);
@@ -207,6 +230,33 @@ class MessageDock {
     }
   }
 
+  async refreshRemoteConversations(event, version, userId) {
+    try {
+      let conversations = await fetchRemoteConversations(userId);
+      if (this.destroyed || version !== this.loadVersion) return;
+
+      const incoming = event.type === 'message' && event.record.sender_id !== userId;
+      const conversationId = event.record?.conversation_id || event.record?.id;
+      if (incoming && this.openIds.includes(conversationId)) {
+        await markRemoteConversationRead(conversationId, userId);
+        conversations = await fetchRemoteConversations(userId);
+      }
+      if (this.destroyed || version !== this.loadVersion) return;
+
+      this.conversations = conversations;
+      this.render();
+      if (incoming && !this.openIds.includes(conversationId)
+        && getSettings().notifications.messages !== false) {
+        const conversation = conversations.find((item) => item.id === conversationId);
+        if (conversation) showToast(`New message from ${conversation.name}`);
+      }
+    } catch (error) {
+      if (this.destroyed || version !== this.loadVersion) return;
+      console.error('Could not sync live messages in the dock:', error);
+      showToast(error.message || 'Live messages could not be refreshed.');
+    }
+  }
+
   closeConversation(id) {
     this.openIds = this.openIds.filter((openId) => openId !== id);
     if (this.activeId === id) this.activeId = this.openIds[this.openIds.length - 1] || null;
@@ -231,10 +281,18 @@ class MessageDock {
 
     try {
       if (this.remote) {
-        await sendRemoteMessage(id, text);
+        const sent = await sendRemoteMessage(id, text);
         if (this.destroyed || version !== this.loadVersion) return;
-        this.conversations = await fetchRemoteConversations(userId);
-        if (this.destroyed || version !== this.loadVersion) return;
+        this.conversations = this.conversations.map((conversation) => {
+          if (conversation.id !== id || conversation.messages.some((message) => message.id === sent.id)) {
+            return conversation;
+          }
+          return {
+            ...conversation,
+            messages: [...conversation.messages, sent],
+            unread: 0,
+          };
+        });
       } else {
         this.conversations = this.conversations.map((conversation) =>
           conversation.id === id

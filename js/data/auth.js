@@ -175,7 +175,7 @@ export async function registerUser({ email, password, name }) {
   return { user, session: data.session, confirmationRequired: false };
 }
 
-export async function loginUser({ email, password, rememberMe = false }) {
+export async function loginUser({ email, password, rememberMe = true }) {
   const supabase = getSupabaseClient();
   localStorage.setItem('redeal_remember_me', String(rememberMe));
   const { data, error } = await supabase.auth.signInWithPassword({

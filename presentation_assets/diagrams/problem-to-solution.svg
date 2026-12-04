@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="540" viewBox="0 0 1200 540">
+<style>
+text{font-family:Aptos,Arial,sans-serif;fill:#191522}
+.small{font-size:17px;fill:#6B6675}.head{font-size:22px;font-weight:700}
+.box{fill:#fff;stroke:#EAE7F0;stroke-width:2}.violet{fill:#EEE7FF}
+.dark{fill:#321078}.white{fill:#fff;font-size:19px;font-weight:700}
+.accent{fill:#5E17EB}.line{stroke:#5E17EB;stroke-width:3;fill:none;marker-end:url(#arrow)}
+</style>
+<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#5E17EB"/></marker></defs>
+
+<rect width="1200" height="540" rx="26" fill="#F7F6FA"/>
+<text x="42" y="52" class="head">Problem → solution map</text>
+<g class="small"><text x="45" y="108">DESIGN MOTIVATION</text><text x="450" y="108">CURRENT INTERFACE RESPONSE</text><text x="995" y="108">AREA</text></g>
+<g><rect class="box" x="38" y="132" width="335" height="74" rx="16"/><text x="58" y="176" class="head">Scattered discovery</text>
+<path class="line" d="M387 169H435"/><rect class="violet" x="451" y="132" width="482" height="74" rx="16"/><text x="474" y="176" class="head">Search + category / condition filters</text><rect class="accent" x="966" y="132" width="194" height="74" rx="16"/><text class="white" x="1063" y="176" text-anchor="middle">Marketplace</text></g>
+<g><rect class="box" x="38" y="228" width="335" height="74" rx="16"/><text x="58" y="272" class="head">Hard to assess an item</text>
+<path class="line" d="M387 265H435"/><rect class="violet" x="451" y="228" width="482" height="74" rx="16"/><text x="474" y="272" class="head">Photos + condition + description</text><rect class="accent" x="966" y="228" width="194" height="74" rx="16"/><text class="white" x="1063" y="272" text-anchor="middle">Product detail</text></g>
+<g><rect class="box" x="38" y="324" width="335" height="74" rx="16"/><text x="58" y="368" class="head">Questions need context</text>
+<path class="line" d="M387 361H435"/><rect class="violet" x="451" y="324" width="482" height="74" rx="16"/><text x="474" y="368" class="head">Product-linked conversation</text><rect class="accent" x="966" y="324" width="194" height="74" rx="16"/><text class="white" x="1063" y="368" text-anchor="middle">Messages</text></g>
+<g><rect class="box" x="38" y="420" width="335" height="74" rx="16"/><text x="58" y="464" class="head">Listing setup takes effort</text>
+<path class="line" d="M387 457H435"/><rect class="violet" x="451" y="420" width="482" height="74" rx="16"/><text x="474" y="464" class="head">Structured create-listing form</text><rect class="accent" x="966" y="420" width="194" height="74" rx="16"/><text class="white" x="1063" y="464" text-anchor="middle">Create listing</text></g>
+</svg>

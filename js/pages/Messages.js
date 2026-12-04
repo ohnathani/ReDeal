@@ -10,6 +10,7 @@ import {
   startConversation,
   makeMessage,
   fetchRemoteConversations,
+  subscribeToRemoteMessages,
   startRemoteConversation,
   sendRemoteMessage,
   markRemoteConversationRead,
@@ -34,6 +35,7 @@ const DEFAULT_REPLY = 'Sure! Let me know what works for you.';
 const state = { user: null, list: [], activeId: null, typingId: null, filter: 'all', query: '', remote: false };
 const timeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 const dateFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
+let unsubscribeRemoteMessages = null;
 
 const lastMessage = (conv) => conv.messages[conv.messages.length - 1];
 const getActive = () => state.list.find((c) => c.id === state.activeId);
@@ -154,14 +156,43 @@ function scheduleReply(conv, text) {
   }, REPLY_DELAY_MS);
 }
 
+async function refreshRemoteConversations(event) {
+  try {
+    let conversations = await fetchRemoteConversations(state.user.id);
+    const incoming = event.type === 'message'
+      && event.record.sender_id !== state.user.id;
+    const conversationId = event.record?.conversation_id || event.record?.id;
+
+    if (incoming && state.activeId === conversationId) {
+      await markRemoteConversationRead(conversationId, state.user.id);
+      conversations = await fetchRemoteConversations(state.user.id);
+    }
+
+    state.list = conversations;
+    renderList();
+    renderThread();
+
+    if (incoming && state.activeId !== conversationId && getSettings().notifications.messages !== false) {
+      const conversation = conversations.find((item) => item.id === conversationId);
+      if (conversation) showToast(`New message from ${conversation.name}`);
+    }
+  } catch (error) {
+    console.error('Could not sync live messages:', error);
+    showToast(error.message || 'Live messages could not be refreshed.');
+  }
+}
+
 async function sendMessage(text) {
   const conv = getActive();
   const clean = text.trim().slice(0, MAX_LENGTH);
   if (!conv || !clean) return false;
   if (state.remote) {
     try {
-      await sendRemoteMessage(conv.id, clean);
-      state.list = await fetchRemoteConversations(state.user.id);
+      const sent = await sendRemoteMessage(conv.id, clean);
+      const currentConversation = state.list.find((item) => item.id === conv.id);
+      if (currentConversation && !currentConversation.messages.some((message) => message.id === sent.id)) {
+        currentConversation.messages.push(sent);
+      }
       renderList();
       renderThread();
       return true;
@@ -280,7 +311,7 @@ async function init() {
   state.user = user;
   state.remote = isSupabaseConfigured && !user.isDemo;
   $('#message-mode-notice').textContent = state.remote
-    ? 'Messages are saved to your account. Live updates arrive when you reopen or refresh this page.'
+    ? 'Messages are saved to your account. Connecting to live updates…'
     : 'Guest demo: replies are simulated and stored only in this browser.';
   if (state.remote) {
     mergeRemoteProducts(await fetchRemoteListings());
@@ -291,12 +322,35 @@ async function init() {
   setupListControls();
   setupComposer();
   renderList();
-  // Restore last-opened conversation after refresh; otherwise honor ?product=
+  // Deep-link targets take precedence over restoring the last-opened thread.
   const savedId = sessionStorage.getItem(ACTIVE_CONV_KEY);
-  if (savedId && state.list.some(c => c.id === savedId)) {
+  const query = new URLSearchParams(window.location.search);
+  if (query.has('product') || query.has('request')) {
+    await openFromQuery();
+  } else if (savedId && state.list.some(c => c.id === savedId)) {
     await openConversation(savedId);
   } else {
     await openFromQuery();
+  }
+  if (state.remote) {
+    const notice = $('#message-mode-notice');
+    unsubscribeRemoteMessages = subscribeToRemoteMessages(
+      state.user.id,
+      (event) => { void refreshRemoteConversations(event); },
+      (status, error) => {
+        if (status === 'SUBSCRIBED') {
+          notice.textContent = 'Messages sync live while you are online.';
+          void refreshRemoteConversations({ type: 'refresh' });
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          console.error('Live message connection failed:', error);
+          notice.textContent = 'Live updates are unavailable. Messages can still be sent; refresh to sync.';
+        }
+      },
+    );
+    window.addEventListener('pagehide', () => {
+      unsubscribeRemoteMessages?.();
+      unsubscribeRemoteMessages = null;
+    }, { once: true });
   }
 }
 

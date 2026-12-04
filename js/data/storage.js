@@ -38,6 +38,36 @@ export function addCreatedProduct(product) {
   return created;
 }
 
+export function updateCreatedProduct(id, userId, changes) {
+  const created = getCreatedProducts();
+  const index = created.findIndex(product =>
+    String(product.id) === String(id) && product.sellerId === userId
+  );
+  if (index === -1) return null;
+
+  const existing = created[index];
+  const updated = {
+    ...existing,
+    ...changes,
+    id: existing.id,
+    sellerId: existing.sellerId,
+  };
+  created[index] = updated;
+  saveCreatedProducts(created);
+  return updated;
+}
+
+export function deleteCreatedProduct(id, userId) {
+  const created = getCreatedProducts();
+  const remaining = created.filter(product =>
+    String(product.id) !== String(id) || product.sellerId !== userId
+  );
+  if (remaining.length === created.length) return false;
+
+  saveCreatedProducts(remaining);
+  return true;
+}
+
 /**
  * Get created products for a specific user
  * @param {string} userId - User ID
