@@ -228,6 +228,7 @@
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
   font-size: var(--text-base);
   font-weight: 600;
@@ -564,10 +565,11 @@
 }
 .modal__close {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   border-radius: var(--radius-full);
   background: transparent;
   color: var(--color-text-muted);
@@ -626,6 +628,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-xs);
+  min-height: 44px;
   padding: var(--space-xs) var(--space-md);
   font-size: var(--text-sm);
   font-weight: 500;
@@ -680,10 +683,10 @@
   border-bottom: 1px solid var(--color-border);
   gap: var(--space-xs);
   overflow-x: auto;
-  padding-bottom: -1px;
   margin-bottom: -1px;
 }
 .tab {
+  min-height: 44px;
   padding: var(--space-sm) var(--space-md);
   font-size: var(--text-sm);
   font-weight: 500;
@@ -1265,10 +1268,6 @@
   }
 }
 
-.marketplace-grid-section {
-  /* Grid styles handled by .grid utility classes */
-}
-
 /* === Homepage Sections === */
 .scroll-progress {
   position: fixed;
@@ -1837,14 +1836,22 @@
   }
 }
 
-.recent-listings {
-  background: var(--color-surface);
-  border-top: 1px solid var(--color-border);
-  border-bottom: 1px solid var(--color-border);
+.recent-listings .section-title {
+  margin-bottom: 0;
 }
 
-.marketplace-grid-section {
-  /* Grid styles handled by .grid utility classes */
+.recent-listings .marketplace-grid-section {
+  padding: var(--space-md);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-2xl);
+  box-shadow: var(--shadow-sm);
+}
+
+@media (min-width: 768px) {
+  .recent-listings .marketplace-grid-section {
+    padding: var(--space-lg);
+  }
 }
 
 /* Trust Section */
